@@ -12,6 +12,7 @@
 #include "ui_flip_clock.h"
 #include "ui_progress.h"
 #include "ui_setup_status.h"
+#include "ui_status_alert_pill.h"
 #include "ui_status_refresh_policy.h"
 #include "ui_widgets.h"
 #include "ui_work_page_catalog.h"
@@ -272,21 +273,18 @@ void update_alert_pill(bool show,
                        bool setup_active)
 {
     const ClockHeaderObjectRefs &header = clock_header_object_refs();
-    char title[kWeatherAlertTitleLen] = {};
-    bool visible = show &&
-                   !low_battery_mode &&
-                   !setup_active &&
-                   get_weather_alert_title_snapshot(alert_index,
-                                                    title,
-                                                    sizeof(title));
-    set_obj_visible(header.alert_pill, visible);
+    bool visible = false;
+    (void)apply_status_alert_pill(header.alert_pill,
+                                  header.alert_label,
+                                  show,
+                                  alert_index,
+                                  low_battery_mode,
+                                  setup_active,
+                                  &visible);
     update_top_status_icons(visible,
                             status,
                             low_battery_mode,
                             setup_active);
-    if (visible) {
-        set_label_text_if_changed(header.alert_label, title);
-    }
 }
 
 bool update_top_status_icons(bool alert_visible,

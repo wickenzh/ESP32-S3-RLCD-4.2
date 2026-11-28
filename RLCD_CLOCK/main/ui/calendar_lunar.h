@@ -1,4 +1,4 @@
-// 声明日历页使用的农历和节日计算接口。
+// 声明日历页使用的农历、节日和节气计算接口。
 #pragma once
 
 #include <stddef.h>
@@ -20,5 +20,6 @@ struct CalendarDayInfo {
 bool calendar_day_info(const struct tm &local, CalendarDayInfo *info);
 const char *calendar_lunar_day_text(const CalendarDayInfo &info);
 const char *calendar_lunar_month_text(const CalendarDayInfo &info);
+const char *calendar_solar_term(const CalendarDayInfo &info);
 int calendar_days_in_month(int year, int month);
 int calendar_first_weekday(int year, int month);

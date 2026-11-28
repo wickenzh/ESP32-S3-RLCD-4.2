@@ -19,6 +19,7 @@
 #include "ui_page_state.h"
 #include "ui_progress.h"
 #include "ui_setup_status.h"
+#include "ui_status_alert_pill.h"
 #include "ui_status_gif.h"
 #include "ui_widgets.h"
 #include "work_page_ids.h"
@@ -70,22 +71,6 @@ lv_color_t *s_second_progress_canvas_buffer;
 const char *clock_component_name(const char *name)
 {
     return cstr_nonempty(name) ? name : kClockComponentFallbackName;
-}
-
-void configure_clock_alert_pill(lv_obj_t *pill)
-{
-    if (!pill) {
-        return;
-    }
-    lv_obj_clear_flag(pill, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_pos(pill, kClockAlertPillX, kClockAlertPillY);
-    lv_obj_set_size(pill, kClockAlertPillWidth, kClockAlertPillHeight);
-    lv_obj_set_style_bg_color(pill, lv_color_black(), LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(pill, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_border_width(pill, 0, LV_PART_MAIN);
-    lv_obj_set_style_radius(pill, kClockAlertPillRadius, LV_PART_MAIN);
-    lv_obj_set_style_pad_all(pill, 0, LV_PART_MAIN);
-    lv_obj_add_flag(pill, LV_OBJ_FLAG_HIDDEN);
 }
 
 void build_clock_status_icon(lv_obj_t *screen,
@@ -231,49 +216,11 @@ void build_clock_header(lv_obj_t *screen)
     }
     build_work_page_battery_icon(screen, kWorkPageWeatherClock);
 
-    objects.alert_pill = lv_obj_create(screen);
-    if (objects.alert_pill) {
-        configure_clock_alert_pill(objects.alert_pill);
-
-        if (ensure_canvas_buffer(&s_alert_icon_canvas_buffer,
-                                 WARNING_ICON_WIDTH,
-                                 WARNING_ICON_HEIGHT)) {
-            objects.alert_icon_canvas = lv_canvas_create(objects.alert_pill);
-            if (objects.alert_icon_canvas) {
-                configure_canvas_base(objects.alert_icon_canvas,
-                                      s_alert_icon_canvas_buffer,
-                                      kClockAlertIconX,
-                                      kClockAlertIconY,
-                                      WARNING_ICON_WIDTH,
-                                      WARNING_ICON_HEIGHT);
-                draw_1bit_icon(objects.alert_icon_canvas,
-                               WARNING_ICON_WIDTH,
-                               WARNING_ICON_HEIGHT,
-                               WARNING_ICON_BYTES_PER_ROW,
-                               warning_icon_bits,
-                               lv_color_white(),
-                               lv_color_black());
-            } else {
-                ESP_LOGW(TAG, "%s", CLOCK_ALERT_ICON_CANVAS_CREATE_FAILED_LOG);
-            }
-        }
-        objects.alert_label = make_label_with_font(objects.alert_pill,
-                                                   kClockAlertLabelX,
-                                                   kClockAlertLabelY,
-                                                   kClockAlertLabelWidth,
-                                                   kClockAlertLabelHeight,
-                                                   "",
-                                                   &zh_font_16);
-        if (objects.alert_label) {
-            lv_obj_set_style_text_color(objects.alert_label, lv_color_white(), LV_PART_MAIN);
-            lv_obj_set_style_text_align(objects.alert_label,
-                                        LV_TEXT_ALIGN_CENTER,
-                                        LV_PART_MAIN);
-            lv_label_set_long_mode(objects.alert_label, LV_LABEL_LONG_CLIP);
-        } else {
-            ESP_LOGW(TAG, "%s", CLOCK_ALERT_LABEL_CREATE_FAILED_LOG);
-        }
-    } else {
+    if (!build_status_alert_pill(screen,
+                                 &objects.alert_pill,
+                                 &objects.alert_icon_canvas,
+                                 &objects.alert_label,
+                                 &s_alert_icon_canvas_buffer)) {
         ESP_LOGW(TAG, "%s", CLOCK_ALERT_PILL_CREATE_FAILED_LOG);
     }
 

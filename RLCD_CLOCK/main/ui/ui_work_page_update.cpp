@@ -59,15 +59,12 @@ bool update_weather_alert_state(const struct tm &local,
                                 int &alert_index,
                                 uint32_t &alert_version)
 {
-    if (!state.weather_clock) {
+    const bool uses_status_alert = state.weather_clock || state.aggregate_clock;
+    if (!uses_status_alert) {
         if (!alert_visible) {
             return false;
         }
-        update_alert_pill(false,
-                          0,
-                          status,
-                          low_battery_mode,
-                          setup_active);
+        hide_work_page_status_alerts(status, low_battery_mode, setup_active);
         alert_visible = false;
         alert_index = -1;
         return true;
@@ -87,11 +84,20 @@ bool update_weather_alert_state(const struct tm &local,
                                           status_due || alert_changed)) {
         return false;
     }
-    update_alert_pill(next_alert.visible,
-                      next_alert.index,
-                      status,
-                      low_battery_mode,
-                      setup_active);
+    if (state.weather_clock) {
+        update_alert_pill(next_alert.visible,
+                          next_alert.index,
+                          status,
+                          low_battery_mode,
+                          setup_active);
+    } else {
+        (void)update_work_page_alert_pill(kWorkPageAggregateClock,
+                                          next_alert.visible,
+                                          next_alert.index,
+                                          status,
+                                          low_battery_mode,
+                                          setup_active);
+    }
     alert_visible = next_alert.visible;
     alert_index = next_alert.visible ? next_alert.index : -1;
     return true;
@@ -151,11 +157,9 @@ bool update_active_work_page_content(const struct tm &local,
         low_battery_mode || setup_portal_active);
     if (state.aggregate_clock) changed |= update_aggregate_clock_page(local);
     invalidate_clock_date_draw_cache();
-    update_alert_pill(false,
-                      0,
-                      status,
-                      low_battery_mode,
-                      setup_portal_active);
+    hide_work_page_status_alerts(status,
+                                 low_battery_mode,
+                                 setup_portal_active);
     if (alert_visible) {
         alert_visible = false;
         alert_index = -1;

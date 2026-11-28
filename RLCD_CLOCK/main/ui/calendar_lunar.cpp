@@ -338,6 +338,11 @@ const char *calendar_lunar_month_text(const CalendarDayInfo &info)
                ? kLunarMonthNames[info.lunar_month] : "--";
 }
 
+const char *calendar_solar_term(const CalendarDayInfo &info)
+{
+    return solar_term(info.year, info.month, info.day);
+}
+
 bool calendar_day_info(const struct tm &local, CalendarDayInfo *info)
 {
     if (!info) {

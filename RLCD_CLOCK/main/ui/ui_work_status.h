@@ -24,4 +24,14 @@ bool update_weather_clock_sensor_status();
 bool update_work_page_status_icons(int page,
                                    const UiStatusRefreshSnapshot &status,
                                    bool low_battery_mode,
-                                   bool setup_active);
+                                   bool setup_active,
+                                   bool alert_visible);
+bool update_work_page_alert_pill(int page,
+                                 bool show,
+                                 int alert_index,
+                                 const UiStatusRefreshSnapshot &status,
+                                 bool low_battery_mode,
+                                 bool setup_active);
+void hide_work_page_status_alerts(const UiStatusRefreshSnapshot &status,
+                                  bool low_battery_mode,
+                                  bool setup_active);

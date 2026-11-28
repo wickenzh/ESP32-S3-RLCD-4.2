@@ -16,6 +16,7 @@
 #include "ui_fonts.h"
 #include "ui_icons.h"
 #include "ui_page_state.h"
+#include "ui_status_alert_pill.h"
 #include "ui_status_refresh_policy.h"
 #include "ui_text_format.h"
 #include "ui_widgets.h"
@@ -57,9 +58,17 @@ struct WorkPageStatusIcons {
     WorkPageStatusIconSlot alarm;
 };
 
+struct WorkPageAlertPill {
+    lv_obj_t *pill;
+    lv_obj_t *icon_canvas;
+    lv_obj_t *label;
+    lv_color_t *icon_buffer;
+};
+
 struct WorkPageStatusState {
     WorkPageStatusLabels labels;
     WorkPageStatusIcons icons;
+    WorkPageAlertPill alert;
     int last_time_key;
 };
 
@@ -248,6 +257,9 @@ void clear_work_status_icon_refs()
         status.icons.chime.canvas = nullptr;
         status.icons.wifi.canvas = nullptr;
         status.icons.alarm.canvas = nullptr;
+        status.alert.pill = nullptr;
+        status.alert.icon_canvas = nullptr;
+        status.alert.label = nullptr;
     }
 }
 
@@ -343,6 +355,16 @@ void build_work_page_status_bar(lv_obj_t *screen,
                       ALARM_STATUS_ICON_HEIGHT,
                       ALARM_STATUS_ICON_BYTES_PER_ROW,
                       alarm_status_icon_bits);
+    status.alert.pill = nullptr;
+    status.alert.icon_canvas = nullptr;
+    status.alert.label = nullptr;
+    if (page == kWorkPageAggregateClock) {
+        (void)build_status_alert_pill(screen,
+                                      &status.alert.pill,
+                                      &status.alert.icon_canvas,
+                                      &status.alert.label,
+                                      &status.alert.icon_buffer);
+    }
 }
 
 WorkPageStatusLabels get_work_page_status_labels(int page)
@@ -451,12 +473,13 @@ static void style_work_page_sensor_summary(lv_obj_t *label)
 bool update_work_page_status_icons(int page,
                                    const UiStatusRefreshSnapshot &status,
                                    bool low_battery_mode,
-                                   bool setup_active)
+                                   bool setup_active,
+                                   bool alert_visible)
 {
     if (!is_shared_work_status_page(page)) {
         return false;
     }
-    const bool allow = !low_battery_mode && !setup_active;
+    const bool allow = !alert_visible && !low_battery_mode && !setup_active;
     const bool chime_visible = allow && status.chime_enabled;
     const bool wifi_visible = allow && status.wifi_radio_on;
     const WorkPageStatusIcons &icons = s_work_status_pages[page].icons;
@@ -468,4 +491,45 @@ bool update_work_page_status_icons(int page,
     changed |= set_obj_visible(wifi, wifi_visible);
     changed |= set_obj_visible(alarm, allow && status.alarm_enabled);
     return changed;
+}
+
+bool update_work_page_alert_pill(int page,
+                                 bool show,
+                                 int alert_index,
+                                 const UiStatusRefreshSnapshot &status,
+                                 bool low_battery_mode,
+                                 bool setup_active)
+{
+    if (page != kWorkPageAggregateClock || !is_shared_work_status_page(page)) {
+        return false;
+    }
+    const WorkPageAlertPill &alert = s_work_status_pages[page].alert;
+    bool visible = false;
+    bool changed = apply_status_alert_pill(alert.pill,
+                                           alert.label,
+                                           show,
+                                           alert_index,
+                                           low_battery_mode,
+                                           setup_active,
+                                           &visible);
+    changed |= update_work_page_status_icons(page,
+                                             status,
+                                             low_battery_mode,
+                                             setup_active,
+                                             visible);
+    return changed;
+}
+
+
+void hide_work_page_status_alerts(const UiStatusRefreshSnapshot &status,
+                                  bool low_battery_mode,
+                                  bool setup_active)
+{
+    update_alert_pill(false, 0, status, low_battery_mode, setup_active);
+    (void)update_work_page_alert_pill(kWorkPageAggregateClock,
+                                      false,
+                                      0,
+                                      status,
+                                      low_battery_mode,
+                                      setup_active);
 }

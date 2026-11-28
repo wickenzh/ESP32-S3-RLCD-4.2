@@ -15,6 +15,7 @@
 #include "qweather_icons.h"
 #include "local_sensor_state.h"
 #include "calendar_lunar.h"
+#include "ui_aggregate_clock_date.h"
 #include "sensor_time.h"
 #include <cstdio>
 #include <cstring>
@@ -81,17 +82,15 @@ bool update_aggregate_clock_page(const struct tm &local) {
     }
     if(valid_time && date_key!=s_date_key) {
         s_weather_valid=false;
-        char day[8],month[16];
-        std::snprintf(day,sizeof(day),"%d",local.tm_mday);
         CalendarDayInfo lunar={};
         const bool lunar_ok=calendar_day_info(local,&lunar);
-        std::snprintf(month,sizeof(month),"%s%s",lunar_ok && lunar.lunar_leap?"闰":"",
-                      lunar_ok?calendar_lunar_month_text(lunar):"--");
-        lv_obj_set_style_text_font(s_view.month,lunar_ok && lunar.lunar_leap?
+        AggregateClockDateText labels={};
+        fill_aggregate_clock_date_text(local.tm_mday,lunar_ok,lunar,&labels);
+        lv_obj_set_style_text_font(s_view.month,labels.compact_month_font?
                                   &zh_font_16:&zh_flip_lunar_22,0);
-        changed |= aggregate_clock_set_text(s_view.day,day);
-        changed |= aggregate_clock_set_text(s_view.month,month);
-        changed |= aggregate_clock_set_text(s_view.lunar,lunar_ok?calendar_lunar_day_text(lunar):"--");
+        changed |= aggregate_clock_set_text(s_view.day,labels.day);
+        changed |= aggregate_clock_set_text(s_view.month,labels.month);
+        changed |= aggregate_clock_set_text(s_view.lunar,labels.lunar);
         s_date_key=date_key;
     }
     const uint32_t sensor_version=local_sensor_state_version();

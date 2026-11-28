@@ -70,6 +70,7 @@ idf_component_register(
         "ui/ui_clock_runtime.cpp"
         "ui/ui_clock_time.cpp"
         "ui/ui_clock_alert_state.cpp"
+        "ui/ui_status_alert_pill.cpp"
         "ui/ui_visible_cache.cpp"
         "ui/ui_visible_data_sync.cpp"
         "ui/ui_loop_schedule.cpp"
