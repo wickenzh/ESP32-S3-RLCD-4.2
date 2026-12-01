@@ -58,6 +58,8 @@ let receivedBytes = 0;
 let convertedGif;
 let convertedImages = [];
 let generatedAssetPackage;
+let restoreApiModeRequested = false;
+let generatedRestoreApiOnly = false;
 let selectedFirmware;
 let remoteFirmwareManifest;
 let remoteFirmwareOptions = [];
@@ -950,6 +952,7 @@ function updateImageList(files) {
 function invalidateGeneratedAssets() {
   clearNextStepHint();
   generatedAssetPackage = undefined;
+  generatedRestoreApiOnly = false;
   $("#assetReadyNotice").hidden = true;
   $("#downloadAssetsBtn").disabled = true;
   setText($("#assetWriteState"), () => tr("等待资源包"));
@@ -1117,11 +1120,41 @@ function syncDailySayingControls() {
   if (clipped !== input.value) input.value = clipped;
   const chars = unicodeCharCount(input.value);
   const custom = input.value.trim().length > 0;
+  if (custom) restoreApiModeRequested = false;
   setText(count, () => `${chars}/${MAX_DAILY_SAYING_CHARS}`);
   count.classList.toggle("is-max", chars >= MAX_DAILY_SAYING_CHARS);
   status.classList.toggle("is-custom", custom);
-  setText(status, () => custom ? tr("自定义 · 写入后不再每日刷新") : tr("当前使用每日 API 获取"));
+  status.classList.toggle("is-restore", !custom && restoreApiModeRequested);
+  setText(status, () => custom
+    ? tr("自定义 · 写入后不再每日刷新")
+    : restoreApiModeRequested
+      ? tr("写入后恢复每日 API 获取")
+      : tr("当前使用每日 API 获取"));
   restore.disabled = false;
+  updateDailySayingFeedback();
+}
+
+function updateDailySayingFeedback() {
+  const feedback = $("#gallerySayingFeedback");
+  if (!feedback) return;
+  const custom = ($("#gallerySayingInput")?.value || "").trim().length > 0;
+  if (custom) {
+    feedback.hidden = true;
+    feedback.textContent = "";
+    return;
+  }
+  if (generatedRestoreApiOnly) {
+    feedback.hidden = false;
+    setText(feedback, () => tr("已生成恢复每日 API 获取的资源包。请前往资源写入；写入时会保留设备上的其它自定义资源，仅移除底部文字。"));
+    return;
+  }
+  if (restoreApiModeRequested) {
+    feedback.hidden = false;
+    setText(feedback, () => tr("已取消自定义底部文字。请点击上方“③ 生成资源包”，再前往资源写入；写入并重启后将恢复每日 API 获取。"));
+    return;
+  }
+  feedback.hidden = true;
+  feedback.textContent = "";
 }
 
 function normalizeOtaManifestInput() {
@@ -1161,6 +1194,90 @@ function makeTextAssetEntry(type, text) {
   };
 }
 
+function parseAssetPackage(bytes) {
+  if (!bytes || bytes.byteLength < 24) return undefined;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (view.getUint32(0, true) !== MAGIC_WCA1) return undefined;
+  if (view.getUint16(4, true) !== 1) return undefined;
+  const headerSize = view.getUint16(6, true);
+  const entryCount = view.getUint16(8, true);
+  const totalSize = view.getUint32(12, true);
+  const headerCrc = view.getUint32(16, true);
+  const payloadCrc = view.getUint32(20, true);
+  if (entryCount < 1 || entryCount > 32 || headerSize !== 24 + entryCount * 24) return undefined;
+  if (totalSize < headerSize || totalSize > bytes.byteLength) return undefined;
+  const headerCopy = Uint8Array.from(bytes.subarray(0, headerSize));
+  new DataView(headerCopy.buffer, headerCopy.byteOffset, headerCopy.byteLength).setUint32(16, 0, true);
+  if (crc32(headerCopy) !== headerCrc) return undefined;
+  if (crc32(bytes.subarray(headerSize, totalSize)) !== payloadCrc) return undefined;
+  const entries = [];
+  for (let i = 0; i < entryCount; i += 1) {
+    const base = 24 + i * 24;
+    const offset = view.getUint32(base + 12, true);
+    const length = view.getUint32(base + 16, true);
+    const entryCrc = view.getUint32(base + 20, true);
+    if (offset < headerSize || length < 1 || offset + length > totalSize) return undefined;
+    const data = bytes.slice(offset, offset + length);
+    if (crc32(data) !== entryCrc) return undefined;
+    entries.push({
+      type: view.getUint16(base, true),
+      index: view.getUint16(base + 2, true),
+      width: view.getUint16(base + 4, true),
+      height: view.getUint16(base + 6, true),
+      frameCount: view.getUint16(base + 8, true),
+      bytesPerRow: view.getUint16(base + 10, true),
+      data
+    });
+  }
+  return { entries, totalSize };
+}
+
+function serializeAssetPackage(entries) {
+  if (!entries.length) return undefined;
+  const headerSize = 24 + entries.length * 24;
+  const payloadSize = entries.reduce((sum, entry) => sum + entry.data.byteLength, 0);
+  const totalSize = headerSize + payloadSize;
+  const buffer = new ArrayBuffer(totalSize);
+  const view = new DataView(buffer);
+  const bytes = new Uint8Array(buffer);
+  let offset = headerSize;
+  view.setUint32(0, MAGIC_WCA1, true);
+  view.setUint16(4, 1, true);
+  view.setUint16(6, headerSize, true);
+  view.setUint16(8, entries.length, true);
+  view.setUint16(10, 0, true);
+  view.setUint32(12, totalSize, true);
+  view.setUint32(16, 0, true);
+  view.setUint32(20, 0, true);
+  entries.forEach((entry, entryIndex) => {
+    const base = 24 + entryIndex * 24;
+    view.setUint16(base, entry.type, true);
+    view.setUint16(base + 2, entry.index, true);
+    view.setUint16(base + 4, entry.width, true);
+    view.setUint16(base + 6, entry.height, true);
+    view.setUint16(base + 8, entry.frameCount, true);
+    view.setUint16(base + 10, entry.bytesPerRow, true);
+    view.setUint32(base + 12, offset, true);
+    view.setUint32(base + 16, entry.data.byteLength, true);
+    view.setUint32(base + 20, crc32(entry.data), true);
+    bytes.set(entry.data, offset);
+    offset += entry.data.byteLength;
+  });
+  const payloadCrc = crc32(bytes.subarray(headerSize));
+  view.setUint32(20, payloadCrc, true);
+  view.setUint32(16, 0, true);
+  const headerCrc = crc32(bytes.subarray(0, headerSize));
+  view.setUint32(16, headerCrc, true);
+  return bytes;
+}
+
+function packageWithoutDailySaying(entries) {
+  const remaining = entries.filter((entry) => entry.type !== TYPE_DAILY_SAYING);
+  if (remaining.length === entries.length) return { changed: false, entries };
+  if (!remaining.length) return { changed: true, entries: remaining, bytes: new Uint8Array(4096).fill(0xFF) };
+  return { changed: true, entries: remaining, bytes: serializeAssetPackage(remaining) };
+}
+
 function collectCustomConfigEntries() {
   const entries = [];
   const city = normalizeWeatherCityInput();
@@ -1185,54 +1302,42 @@ function buildAssetPackage() {
   if (convertedGif) entries.push(convertedGif);
   entries.push(...convertedImages);
   entries.push(...configEntries);
+  if (entries.length === 0 && restoreApiModeRequested) {
+    generatedRestoreApiOnly = true;
+    generatedAssetPackage = new Uint8Array();
+    if (assetPartitions.length > 0) {
+      assetPartition = renderPartitionTable(assetPartitions, {
+        tbodyId: "partitionTableBody",
+        mode: "assets",
+        fileSize: 0
+      });
+      assetPartitionVerified = Boolean(assetPartition && isAssetsPartition(assetPartition));
+      setText($("#assetPartitionState"), () => assetPartitionVerified ? tr("通过") : tr("未通过"));
+    }
+    $("#downloadAssetsBtn").disabled = true;
+    updateAssetWriteButtons();
+    setText($("#assetResult"), () => tr("已生成恢复每日 API 获取的资源包。请前往资源写入；写入时会保留设备上的其它自定义资源，仅移除底部文字。"));
+    setText($("#assetReadyMessage"), () => tr("已生成恢复每日 API 获取的资源包。请前往资源写入；写入时会保留设备上的其它自定义资源，仅移除底部文字。"));
+    $("#assetReadyNotice").hidden = false;
+    setText($("#assetWriteState"), () => tr("恢复每日 API 获取的资源包已就绪。下一步：① 选择并核对设备，再点击② 串口写入资源。"));
+    hintNextStep("#goToWriterBtn");
+    updateDailySayingFeedback();
+    return;
+  }
   if (entries.length === 0) {
     setText($("#assetResult"), () => tr("请先转换 GIF、静图，填写底部文字，或填写至少一项兜底配置。"));
     return;
   }
 
-  const headerSize = 24 + entries.length * 24;
-  const payloadSize = entries.reduce((sum, entry) => sum + entry.data.byteLength, 0);
-  const totalSize = headerSize + payloadSize;
+  const bytes = serializeAssetPackage(entries);
+  const totalSize = bytes.byteLength;
   if (totalSize > MAX_ASSETS_SIZE) {
     setText($("#assetResult"), () => tr`资源包超过 WCA1 资源包上限：${formatBytes(totalSize)} / ${formatBytes(MAX_ASSETS_SIZE)}。`);
     return;
   }
 
-  const buffer = new ArrayBuffer(totalSize);
-  const view = new DataView(buffer);
-  const bytes = new Uint8Array(buffer);
-  let offset = headerSize;
-  view.setUint32(0, MAGIC_WCA1, true);
-  view.setUint16(4, 1, true);
-  view.setUint16(6, headerSize, true);
-  view.setUint16(8, entries.length, true);
-  view.setUint16(10, 0, true);
-  view.setUint32(12, totalSize, true);
-  view.setUint32(16, 0, true);
-  view.setUint32(20, 0, true);
-
-  entries.forEach((entry, entryIndex) => {
-    const base = 24 + entryIndex * 24;
-    view.setUint16(base, entry.type, true);
-    view.setUint16(base + 2, entry.index, true);
-    view.setUint16(base + 4, entry.width, true);
-    view.setUint16(base + 6, entry.height, true);
-    view.setUint16(base + 8, entry.frameCount, true);
-    view.setUint16(base + 10, entry.bytesPerRow, true);
-    view.setUint32(base + 12, offset, true);
-    view.setUint32(base + 16, entry.data.byteLength, true);
-    view.setUint32(base + 20, crc32(entry.data), true);
-    bytes.set(entry.data, offset);
-    offset += entry.data.byteLength;
-  });
-
-  const payloadCrc = crc32(bytes.slice(headerSize));
-  view.setUint32(20, payloadCrc, true);
-  view.setUint32(16, 0, true);
-  const headerCrc = crc32(bytes.slice(0, headerSize));
-  view.setUint32(16, headerCrc, true);
-
-  generatedAssetPackage = new Uint8Array(buffer);
+  generatedRestoreApiOnly = false;
+  generatedAssetPackage = bytes;
   if (assetPartitions.length > 0) {
     assetPartition = renderPartitionTable(assetPartitions, {
       tbodyId: "partitionTableBody",
@@ -1261,7 +1366,7 @@ function downloadBlob(blob, filename) {
 }
 
 function downloadAssets() {
-  if (!generatedAssetPackage) return;
+  if (!generatedAssetPackage || generatedRestoreApiOnly) return;
   downloadBlob(new Blob([generatedAssetPackage], { type: "application/octet-stream" }), "custom_assets.bin");
 }
 
@@ -2149,6 +2254,54 @@ async function writeBinaryWithEsptool({ data, offset, baudRateValue, stateId, pe
   }
 }
 
+async function readDevicePackOmittingSaying({ log, baudRateValue, devicePort, partition, setState, setProgress }) {
+  if (!("serial" in navigator)) throw new LocalizedError(() => tr("当前浏览器不支持 Web Serial。请使用 Chrome 或 Edge。"));
+  const esptool = await importEsptool();
+  const Transport = esptool.Transport;
+  const ESPLoader = esptool.ESPLoader;
+  const transport = new Transport(devicePort, true);
+  const terminal = { clean: () => {}, writeLine: (line) => log(`${line}\n`), write: (text) => log(text) };
+  const loader = new ESPLoader({ transport, baudrate: Number(baudRateValue), terminal });
+  try {
+    setState(() => tr("正在读取设备上的资源包"));
+    await loader.main();
+    const headerBytes = new Uint8Array(await loader.readFlash(partition.address, 24, (_chunk, read, total) => setProgress(read, total)));
+    if (headerBytes.byteLength < 24) {
+      throw new LocalizedError(() => tr("无法读取设备上的资源包，已取消写入，以免覆盖其它自定义资源。"));
+    }
+    const totalSize = new DataView(headerBytes.buffer, headerBytes.byteOffset, headerBytes.byteLength).getUint32(12, true);
+    if (totalSize < 24 || totalSize > partition.size || totalSize > MAX_ASSETS_SIZE) {
+      throw new LocalizedError(() => tr("无法读取设备上的资源包，已取消写入，以免覆盖其它自定义资源。"));
+    }
+    const packBytes = totalSize === 24
+      ? headerBytes
+      : new Uint8Array(await loader.readFlash(partition.address, totalSize, (_chunk, read, total) => setProgress(read, total)));
+    const parsed = parseAssetPackage(packBytes);
+    if (!parsed) {
+      throw new LocalizedError(() => tr("无法读取设备上的资源包，已取消写入，以免覆盖其它自定义资源。"));
+    }
+    const result = packageWithoutDailySaying(parsed.entries);
+    if (!result.changed) {
+      throw new LocalizedError(() => tr("设备上没有自定义底部文字，无需恢复。"));
+    }
+    if (!result.bytes) {
+      throw new LocalizedError(() => tr("无法读取设备上的资源包，已取消写入，以免覆盖其它自定义资源。"));
+    }
+    return result.bytes;
+  } finally {
+    try {
+      await resetDeviceAfterFlash(transport, devicePort, log);
+    } catch (error) {
+      console.warn(error);
+    }
+    try {
+      await transport.disconnect();
+    } catch (error) {
+      console.warn(error);
+    }
+  }
+}
+
 async function writeAssets() {
   if (!generatedAssetPackage) {
     appendWriteLog(tr("请先生成资源包。\n"));
@@ -2158,25 +2311,48 @@ async function writeAssets() {
     appendWriteLog(tr("请先选择设备并核对分区表。\n"));
     return;
   }
-  if (generatedAssetPackage.byteLength > assetPartition.size) {
+  let data = generatedAssetPackage;
+  if (generatedRestoreApiOnly) {
+    setProgress("assetWrite", 0, 100);
+    appendWriteLog(tr`[${nowText()}] 开始准备恢复每日 API 获取，将保留设备上的其它自定义资源，仅移除底部文字。\n`);
+    try {
+      data = await readDevicePackOmittingSaying({
+        log: appendWriteLog,
+        baudRateValue: $("#assetBaudRate").value,
+        devicePort: assetDevicePort,
+        partition: assetPartition,
+        setState: (render) => setText($("#assetWriteState"), render),
+        setProgress: (read, total) => setProgress("assetWrite", read, total)
+      });
+    } catch (error) {
+      setText($("#assetWriteState"), () => tr("写入失败"));
+      appendWriteLog(tr`[${nowText()}] ${error.message}\n`);
+      return;
+    }
+  } else if (generatedAssetPackage.byteLength > assetPartition.size) {
     appendWriteLog(tr`资源包超过 assets 分区大小：${formatBytes(generatedAssetPackage.byteLength)} / ${formatBytes(assetPartition.size)}。\n`);
     updateAssetWriteButtons();
     return;
   }
+  if (data.byteLength > assetPartition.size) {
+    appendWriteLog(tr`资源包超过 assets 分区大小：${formatBytes(data.byteLength)} / ${formatBytes(assetPartition.size)}。\n`);
+    updateAssetWriteButtons();
+    return;
+  }
   setProgress("assetWrite", 0, 100);
-  const sha = await sha256Hex(generatedAssetPackage);
-  appendWriteLog(tr`[${nowText()}] 写入确认：文件类型 custom_assets.bin，目标分区 assets，地址 ${hex(assetPartition.address)}，分区大小 ${formatBytes(assetPartition.size)}，文件大小 ${formatBytes(generatedAssetPackage.byteLength)}，SHA256 ${sha}\n`);
+  const sha = await sha256Hex(data);
+  appendWriteLog(tr`[${nowText()}] 写入确认：文件类型 custom_assets.bin，目标分区 assets，地址 ${hex(assetPartition.address)}，分区大小 ${formatBytes(assetPartition.size)}，文件大小 ${formatBytes(data.byteLength)}，SHA256 ${sha}\n`);
   appendWriteLog(tr`[${nowText()}] 开始写入 custom_assets.bin 到 ${hex(assetPartition.address)}\n`);
   try {
     await writeBinaryWithEsptool({
-      data: generatedAssetPackage,
+      data,
       offset: assetPartition.address,
       baudRateValue: $("#assetBaudRate").value,
       stateId: "assetWriteState",
       percentId: "assetWritePercent",
       progressId: "assetWriteProgress",
       log: appendWriteLog,
-      eraseSize: generatedAssetPackage.byteLength,
+      eraseSize: data.byteLength,
       devicePort: assetDevicePort
     });
     appendWriteLog(tr`[${nowText()}] 资源写入完成。\n`);
@@ -2421,8 +2597,12 @@ $("#gallerySayingInput").addEventListener("input", () => {
 $("#gallerySayingRestoreBtn").addEventListener("click", () => {
   const input = $("#gallerySayingInput");
   if (input) input.value = "";
-  syncDailySayingControls();
+  restoreApiModeRequested = true;
   invalidateGeneratedAssets();
+  syncDailySayingControls();
+  setText($("#assetResult"), () => tr("已取消自定义底部文字。请点击上方“③ 生成资源包”，再前往资源写入；写入并重启后将恢复每日 API 获取。"));
+  updateDailySayingFeedback();
+  hintNextStep("#buildAssetsBtn");
 });
 syncDailySayingControls();
 $("#buildAssetsBtn").addEventListener("click", buildAssetPackage);

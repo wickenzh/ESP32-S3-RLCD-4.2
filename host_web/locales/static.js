@@ -257,5 +257,12 @@ export const staticMessages = [
 ['恢复 API 获取','恢復 API 取得','API取得に戻す','Restore API text'],
 ['最多 22 个字符（中文、英文、标点均按 1 个计）。标点建议使用 ，。！？或英文标点。保存后文字固定，不再 24 小时刷新。随资源包写入并重启后生效。','最多 22 個字元（中文、英文、標點均計為 1 個）。標點建議使用 ，。！？或英文標點。儲存後文字固定，不再 24 小時重新整理。隨素材包寫入並重新啟動後生效。','最大22文字（中国語・英語・句読点は各1文字）。句読点は，。！？または英字記号を推奨します。保存後は固定され、24時間更新しません。素材パック書き込みと再起動後に有効です。','Up to 22 characters (Chinese, English and punctuation each count as 1). Prefer ，。！？ or ASCII punctuation. After saving, the text stays fixed and does not refresh every 24 hours. It takes effect after writing the asset pack and rebooting.'],
 ['自定义 · 写入后不再每日刷新','自訂 · 寫入後不再每日重新整理','カスタム · 書き込み後は毎日更新しない','Custom · no daily refresh after writing'],
+['写入后恢复每日 API 获取','寫入後恢復每日 API 取得','書き込み後に毎日API取得へ戻す','Restore daily API text after writing'],
+['已取消自定义底部文字。请点击上方“③ 生成资源包”，再前往资源写入；写入并重启后将恢复每日 API 获取。','已取消自訂底部文字。請點上方「③ 產生素材包」，再前往素材寫入；寫入並重新啟動後將恢復每日 API 取得。','カスタム下部テキストを取り消しました。上の「③ 素材パックを生成」を押してから書き込みへ進んでください。書き込みと再起動後に毎日API取得へ戻ります。','Custom caption cleared. Click “③ Generate asset pack” above, then go to asset writing. After writing and rebooting, daily API text will resume.'],
+['已生成恢复每日 API 获取的资源包。请前往资源写入；写入时会保留设备上的其它自定义资源，仅移除底部文字。','已產生恢復每日 API 取得的素材包。請前往素材寫入；寫入時會保留裝置上的其他自訂素材，只移除底部文字。','毎日API取得に戻す素材パックを生成しました。書き込みへ進んでください。書き込み時は他のカスタム素材を残し、下部テキストだけを外します。','Restore-API pack generated. Go to asset writing. The write keeps other custom assets on the device and only removes the caption.'],
+['恢复每日 API 获取的资源包已就绪。下一步：① 选择并核对设备，再点击② 串口写入资源。','恢復每日 API 取得的素材包已就緒。下一步：① 選擇並核對裝置，再點② 序列埠寫入素材。','毎日API取得に戻す素材パックの準備ができました。次は①デバイスを選んで確認し、②シリアル書き込みです。','The restore-API pack is ready. Next: ① select and verify the device, then ② write over serial.'],
+['正在读取设备上的资源包','正在讀取裝置上的素材包','デバイスの素材パックを読み込み中','Reading the device asset pack'],
+['无法读取设备上的资源包，已取消写入，以免覆盖其它自定义资源。','無法讀取裝置上的素材包，已取消寫入，以免覆蓋其他自訂素材。','デバイスの素材パックを読めなかったため、他のカスタム素材を上書きしないよう書き込みを中止しました。','Could not read the device asset pack. Write was cancelled to avoid overwriting other custom assets.'],
+['设备上没有自定义底部文字，无需恢复。','裝置上沒有自訂底部文字，無需恢復。','デバイスにカスタム下部テキストはないため、復元は不要です。','The device has no custom caption, so there is nothing to restore.'],
 ['请先转换 GIF、静图，填写底部文字，或填写至少一项兜底配置。','請先轉換 GIF、靜態圖片，填寫底部文字，或填寫至少一項備援設定。','先にGIF・画像を変換するか、下部テキストまたは予備設定を入力してください。','Convert a GIF or image, enter caption text, or fill in at least one fallback setting first.'],
 ];

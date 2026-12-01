@@ -396,6 +396,16 @@ label span,
 }
 
 .saying-status.is-custom { color: var(--ok); }
+.saying-status.is-restore { color: var(--ok); }
+
+.saying-feedback {
+  margin: 8px 0 0;
+  color: var(--ok);
+  font-size: 12px;
+  line-height: 1.45;
+  font-weight: 700;
+}
+.saying-feedback[hidden] { display: none; }
 
 .saying-feature-row {
   display: grid;

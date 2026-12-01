@@ -219,4 +219,5 @@ export const dynamicMessages = [
 ['返回设备模拟','返回裝置模擬','デバイスに戻る','Back to device'],
 ['底部文字不能超过 {0} 个字符。','底部文字不可超過 {0} 個字元。','下部テキストは{0}文字以内にしてください。','Caption text must not exceed {0} characters.'],
 ['底部文字过长，UTF-8 编码后不能超过 {0} 字节。','底部文字過長，UTF-8 編碼後不可超過 {0} 位元組。','下部テキストはUTF-8で{0}バイト以内にしてください。','Caption text must not exceed {0} UTF-8 bytes.'],
+['[{0}] 开始准备恢复每日 API 获取，将保留设备上的其它自定义资源，仅移除底部文字。\n','[{0}] 開始準備恢復每日 API 取得，將保留裝置上的其他自訂素材，只移除底部文字。\n','[{0}] 毎日API取得への復元を準備します。他のカスタム素材は残し、下部テキストだけを外します。\n','[{0}] Preparing to restore daily API text. Other custom assets will be kept and only the caption will be removed.\n'],
 ];
