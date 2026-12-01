@@ -78,6 +78,8 @@ const context = vm.createContext({
 vm.runInContext(
   [
     'const MAGIC_WCA1 = 0x31414357;',
+    'const TYPE_MAIN_GIF = 1;',
+    'const TYPE_GALLERY_IMAGE = 2;',
     'const TYPE_WEATHER_CITY = 3;',
     'const TYPE_OTA_MANIFEST_URL = 4;',
     'const TYPE_DAILY_SAYING = 5;',

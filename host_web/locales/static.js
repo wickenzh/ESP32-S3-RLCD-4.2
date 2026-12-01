@@ -265,4 +265,9 @@ export const staticMessages = [
 ['无法读取设备上的资源包，已取消写入，以免覆盖其它自定义资源。','無法讀取裝置上的素材包，已取消寫入，以免覆蓋其他自訂素材。','デバイスの素材パックを読めなかったため、他のカスタム素材を上書きしないよう書き込みを中止しました。','Could not read the device asset pack. Write was cancelled to avoid overwriting other custom assets.'],
 ['设备上没有自定义底部文字，无需恢复。','裝置上沒有自訂底部文字，無需恢復。','デバイスにカスタム下部テキストはないため、復元は不要です。','The device has no custom caption, so there is nothing to restore.'],
 ['请先转换 GIF、静图，填写底部文字，或填写至少一项兜底配置。','請先轉換 GIF、靜態圖片，填寫底部文字，或填寫至少一項備援設定。','先にGIF・画像を変換するか、下部テキストまたは予備設定を入力してください。','Convert a GIF or image, enter caption text, or fill in at least one fallback setting first.'],
+['动图','動圖','アニメーション','GIF'],
+['底部文字','底部文字','下部テキスト','Caption'],
+['自定义 OTA 地址','自訂 OTA 網址','カスタムOTAアドレス','Custom OTA URL'],
+['设备上没有可识别的自定义资源包，将按本次生成的资源包写入。','裝置上沒有可識別的自訂素材包，將按本次產生的素材包寫入。','認識できるカスタム素材パックがないため、今回生成したパックを書き込みます。','No recognizable custom asset pack on the device. The newly generated pack will be written as is.'],
+['将按本次生成的资源包写入。','將按本次產生的素材包寫入。','今回生成した素材パックを書き込みます。','The newly generated pack will be written as is.'],
 ];

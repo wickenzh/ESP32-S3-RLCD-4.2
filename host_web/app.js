@@ -1278,6 +1278,118 @@ function packageWithoutDailySaying(entries) {
   return { changed: true, entries: remaining, bytes: serializeAssetPackage(remaining) };
 }
 
+const ASSET_TYPE_ORDER = [TYPE_MAIN_GIF, TYPE_GALLERY_IMAGE, TYPE_WEATHER_CITY, TYPE_OTA_MANIFEST_URL, TYPE_DAILY_SAYING];
+
+function uniqueAssetTypes(entries) {
+  const types = [];
+  for (const entry of entries || []) {
+    if (!types.includes(entry.type)) types.push(entry.type);
+  }
+  return types;
+}
+
+function assetTypeLabel(type) {
+  switch (type) {
+    case TYPE_MAIN_GIF:
+      return tr("动图");
+    case TYPE_GALLERY_IMAGE:
+      return tr("静图");
+    case TYPE_WEATHER_CITY:
+      return tr("天气城市");
+    case TYPE_OTA_MANIFEST_URL:
+      return tr("自定义 OTA 地址");
+    case TYPE_DAILY_SAYING:
+      return tr("底部文字");
+    default:
+      return tr`类型 ${type}`;
+  }
+}
+
+function formatAssetTypeList(types) {
+  return types.map((type) => assetTypeLabel(type)).join("、");
+}
+
+function formatMergeActions(merge) {
+  const parts = [];
+  if (merge.keptTypes.length) parts.push(tr`保留${formatAssetTypeList(merge.keptTypes)}`);
+  if (merge.replacedTypes.length) parts.push(tr`更新${formatAssetTypeList(merge.replacedTypes)}`);
+  if (merge.addedTypes.length) parts.push(tr`新增${formatAssetTypeList(merge.addedTypes)}`);
+  return parts.join("，");
+}
+
+function inspectAssetPackageHeader(headerBytes, partitionSize) {
+  if (!headerBytes || headerBytes.byteLength < 24) return { status: "incomplete" };
+  const view = new DataView(headerBytes.buffer, headerBytes.byteOffset, headerBytes.byteLength);
+  if (view.getUint32(0, true) !== MAGIC_WCA1 || view.getUint16(4, true) !== 1) return { status: "empty" };
+  const totalSize = view.getUint32(12, true);
+  if (totalSize < 24 || totalSize > partitionSize || totalSize > MAX_ASSETS_SIZE) return { status: "empty" };
+  return { status: "ok", totalSize };
+}
+
+function mergeAssetPackageEntries(deviceEntries, incomingEntries) {
+  const incoming = incomingEntries || [];
+  const device = deviceEntries || [];
+  const incomingTypes = new Set(incoming.map((entry) => entry.type));
+  const deviceTypes = new Set(device.map((entry) => entry.type));
+  const kept = device.filter((entry) => !incomingTypes.has(entry.type));
+  const keptTypes = uniqueAssetTypes(kept);
+  const replacedTypes = uniqueAssetTypes(device.filter((entry) => incomingTypes.has(entry.type)));
+  const addedTypes = uniqueAssetTypes(incoming.filter((entry) => !deviceTypes.has(entry.type)));
+  const byType = new Map();
+  for (const entry of [...kept, ...incoming]) {
+    const list = byType.get(entry.type) || [];
+    list.push(entry);
+    byType.set(entry.type, list);
+  }
+  const orderedTypes = [
+    ...ASSET_TYPE_ORDER.filter((type) => byType.has(type)),
+    ...[...byType.keys()].filter((type) => !ASSET_TYPE_ORDER.includes(type))
+  ];
+  return {
+    entries: orderedTypes.flatMap((type) => byType.get(type)),
+    keptTypes,
+    replacedTypes,
+    addedTypes,
+    merged: keptTypes.length > 0
+  };
+}
+
+function composeIncrementalAssetPack(devicePack, incomingBytes) {
+  const incoming = parseAssetPackage(incomingBytes);
+  if (!incoming || !incoming.entries.length) {
+    return { data: incomingBytes, kind: "incoming" };
+  }
+  if (!devicePack || devicePack.empty || !devicePack.entries || !devicePack.entries.length) {
+    return { data: incomingBytes, kind: "no-device-pack" };
+  }
+  const merge = mergeAssetPackageEntries(devicePack.entries, incoming.entries);
+  if (!merge.merged) {
+    return { data: incomingBytes, kind: "replace-all-present-types", merge };
+  }
+  const data = serializeAssetPackage(merge.entries);
+  if (!data) {
+    return { data: incomingBytes, kind: "incoming", merge };
+  }
+  return { data, kind: "merged", merge };
+}
+
+function describeIncrementalAssetWrite(resolved) {
+  if (resolved.kind === "no-device-pack") {
+    return tr("设备上没有可识别的自定义资源包，将按本次生成的资源包写入。");
+  }
+  if (resolved.kind === "merged") {
+    return tr`已读取设备上的资源包，合并后写入：${formatMergeActions(resolved.merge)}。`;
+  }
+  if (resolved.kind === "replace-all-present-types") {
+    return tr`已读取设备上的资源包，同类资源将按本次资源包更新：${formatAssetTypeList(resolved.merge.replacedTypes)}。`;
+  }
+  return tr("将按本次生成的资源包写入。");
+}
+
+function cannotReadDevicePackError() {
+  return new LocalizedError(() => tr("无法读取设备上的资源包，已取消写入，以免覆盖其它自定义资源。"));
+}
+
 function collectCustomConfigEntries() {
   const entries = [];
   const city = normalizeWeatherCityInput();
@@ -2254,7 +2366,7 @@ async function writeBinaryWithEsptool({ data, offset, baudRateValue, stateId, pe
   }
 }
 
-async function readDevicePackOmittingSaying({ log, baudRateValue, devicePort, partition, setState, setProgress }) {
+async function readDeviceAssetPackage({ log, baudRateValue, devicePort, partition, setState, setProgress }) {
   if (!("serial" in navigator)) throw new LocalizedError(() => tr("当前浏览器不支持 Web Serial。请使用 Chrome 或 Edge。"));
   const esptool = await importEsptool();
   const Transport = esptool.Transport;
@@ -2266,28 +2378,27 @@ async function readDevicePackOmittingSaying({ log, baudRateValue, devicePort, pa
     setState(() => tr("正在读取设备上的资源包"));
     await loader.main();
     const headerBytes = new Uint8Array(await loader.readFlash(partition.address, 24, (_chunk, read, total) => setProgress(read, total)));
-    if (headerBytes.byteLength < 24) {
-      throw new LocalizedError(() => tr("无法读取设备上的资源包，已取消写入，以免覆盖其它自定义资源。"));
+    const header = inspectAssetPackageHeader(headerBytes, partition.size);
+    if (header.status === "incomplete") {
+      throw cannotReadDevicePackError();
     }
-    const totalSize = new DataView(headerBytes.buffer, headerBytes.byteOffset, headerBytes.byteLength).getUint32(12, true);
-    if (totalSize < 24 || totalSize > partition.size || totalSize > MAX_ASSETS_SIZE) {
-      throw new LocalizedError(() => tr("无法读取设备上的资源包，已取消写入，以免覆盖其它自定义资源。"));
+    if (header.status === "empty") {
+      return { empty: true };
     }
-    const packBytes = totalSize === 24
+    const packBytes = header.totalSize === 24
       ? headerBytes
-      : new Uint8Array(await loader.readFlash(partition.address, totalSize, (_chunk, read, total) => setProgress(read, total)));
+      : new Uint8Array(await loader.readFlash(partition.address, header.totalSize, (_chunk, read, total) => setProgress(read, total)));
+    if (packBytes.byteLength < header.totalSize) {
+      throw cannotReadDevicePackError();
+    }
     const parsed = parseAssetPackage(packBytes);
     if (!parsed) {
-      throw new LocalizedError(() => tr("无法读取设备上的资源包，已取消写入，以免覆盖其它自定义资源。"));
+      return { empty: true };
     }
-    const result = packageWithoutDailySaying(parsed.entries);
-    if (!result.changed) {
-      throw new LocalizedError(() => tr("设备上没有自定义底部文字，无需恢复。"));
-    }
-    if (!result.bytes) {
-      throw new LocalizedError(() => tr("无法读取设备上的资源包，已取消写入，以免覆盖其它自定义资源。"));
-    }
-    return result.bytes;
+    return { empty: false, entries: parsed.entries, bytes: packBytes };
+  } catch (error) {
+    if (error instanceof LocalizedError) throw error;
+    throw cannotReadDevicePackError();
   } finally {
     try {
       await resetDeviceAfterFlash(transport, devicePort, log);
@@ -2300,6 +2411,21 @@ async function readDevicePackOmittingSaying({ log, baudRateValue, devicePort, pa
       console.warn(error);
     }
   }
+}
+
+async function readDevicePackOmittingSaying({ log, baudRateValue, devicePort, partition, setState, setProgress }) {
+  const existing = await readDeviceAssetPackage({ log, baudRateValue, devicePort, partition, setState, setProgress });
+  if (!existing || existing.empty || !existing.entries) {
+    throw cannotReadDevicePackError();
+  }
+  const result = packageWithoutDailySaying(existing.entries);
+  if (!result.changed) {
+    throw new LocalizedError(() => tr("设备上没有自定义底部文字，无需恢复。"));
+  }
+  if (!result.bytes) {
+    throw cannotReadDevicePackError();
+  }
+  return result.bytes;
 }
 
 async function writeAssets() {
@@ -2333,9 +2459,29 @@ async function writeAssets() {
     appendWriteLog(tr`资源包超过 assets 分区大小：${formatBytes(generatedAssetPackage.byteLength)} / ${formatBytes(assetPartition.size)}。\n`);
     updateAssetWriteButtons();
     return;
+  } else {
+    setProgress("assetWrite", 0, 100);
+    appendWriteLog(tr`[${nowText()}] 开始写入资源，将先读取设备上已有资源并按类型合并，未包含的类型会保留。\n`);
+    try {
+      const devicePack = await readDeviceAssetPackage({
+        log: appendWriteLog,
+        baudRateValue: $("#assetBaudRate").value,
+        devicePort: assetDevicePort,
+        partition: assetPartition,
+        setState: (render) => setText($("#assetWriteState"), render),
+        setProgress: (read, total) => setProgress("assetWrite", read, total)
+      });
+      const resolved = composeIncrementalAssetPack(devicePack, generatedAssetPackage);
+      data = resolved.data;
+      appendWriteLog(`[${nowText()}] ${describeIncrementalAssetWrite(resolved)}\n`);
+    } catch (error) {
+      setText($("#assetWriteState"), () => tr("写入失败"));
+      appendWriteLog(tr`[${nowText()}] ${error.message}\n`);
+      return;
+    }
   }
   if (data.byteLength > assetPartition.size) {
-    appendWriteLog(tr`资源包超过 assets 分区大小：${formatBytes(data.byteLength)} / ${formatBytes(assetPartition.size)}。\n`);
+    appendWriteLog(tr`资源包超过 assets 分区大小：${formatBytes(data.byteLength)} / ${formatBytes(assetPartition.size)}。已取消写入，以免覆盖其它自定义资源。\n`);
     updateAssetWriteButtons();
     return;
   }

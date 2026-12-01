@@ -220,4 +220,12 @@ export const dynamicMessages = [
 ['底部文字不能超过 {0} 个字符。','底部文字不可超過 {0} 個字元。','下部テキストは{0}文字以内にしてください。','Caption text must not exceed {0} characters.'],
 ['底部文字过长，UTF-8 编码后不能超过 {0} 字节。','底部文字過長，UTF-8 編碼後不可超過 {0} 位元組。','下部テキストはUTF-8で{0}バイト以内にしてください。','Caption text must not exceed {0} UTF-8 bytes.'],
 ['[{0}] 开始准备恢复每日 API 获取，将保留设备上的其它自定义资源，仅移除底部文字。\n','[{0}] 開始準備恢復每日 API 取得，將保留裝置上的其他自訂素材，只移除底部文字。\n','[{0}] 毎日API取得への復元を準備します。他のカスタム素材は残し、下部テキストだけを外します。\n','[{0}] Preparing to restore daily API text. Other custom assets will be kept and only the caption will be removed.\n'],
+['类型 {0}','類型 {0}','タイプ {0}','Type {0}'],
+['保留{0}','保留{0}','保持：{0}','keep {0}'],
+['更新{0}','更新{0}','更新：{0}','replace {0}'],
+['新增{0}','新增{0}','追加：{0}','add {0}'],
+['[{0}] 开始写入资源，将先读取设备上已有资源并按类型合并，未包含的类型会保留。\n','[{0}] 開始寫入素材，將先讀取裝置上既有素材並依類型合併，未包含的類型會保留。\n','[{0}] 素材の書き込みを開始します。デバイス上の既存素材を読み、種類ごとにマージし、含まれていない種類は残します。\n','[{0}] Starting the asset write. Existing device assets will be read and merged by type; types not in this pack will be kept.\n'],
+['已读取设备上的资源包，合并后写入：{0}。','已讀取裝置上的素材包，合併後寫入：{0}。','デバイスの素材パックを読み、マージして書き込みます：{0}。','Read the device asset pack and will write the merge: {0}.'],
+['已读取设备上的资源包，同类资源将按本次资源包更新：{0}。','已讀取裝置上的素材包，同類素材將按本次素材包更新：{0}。','デバイスの素材パックを読みました。同じ種類の素材は今回のパックで更新します：{0}。','Read the device asset pack. Matching types will be updated from this pack: {0}.'],
+['资源包超过 assets 分区大小：{0} / {1}。已取消写入，以免覆盖其它自定义资源。\n','素材包超過 assets 分割區大小：{0} / {1}。已取消寫入，以免覆蓋其他自訂素材。\n','素材パックがassetsパーティション容量 {0} / {1} を超えたため、他のカスタム素材を上書きしないよう書き込みを中止しました。\n','The asset pack exceeds the assets partition size: {0} / {1}. Write was cancelled to avoid overwriting other custom assets.\n'],
 ];
