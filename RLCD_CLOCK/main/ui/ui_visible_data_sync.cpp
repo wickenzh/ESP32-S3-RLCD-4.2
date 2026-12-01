@@ -4,6 +4,7 @@
 #include "app_event_group.h"
 #include "app_metadata.h"
 #include "app_runtime_timing.h"
+#include "daily_saying_service.h"
 #include "daily_saying_state.h"
 #include "network_credentials_state.h"
 #include "network_runtime_events.h"
@@ -80,6 +81,9 @@ bool weather_cache_stale(time_t now_value,
 bool saying_cache_stale(time_t now_value,
                         const DailySayingCacheSnapshot *cache_status)
 {
+    if (daily_saying_custom_override_active()) {
+        return false;
+    }
     return ui_daily_saying_cache_stale(now_value,
                                        cache_status && cache_status->available,
                                        cache_status ? cache_status->last_sync_time

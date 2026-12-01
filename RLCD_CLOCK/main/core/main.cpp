@@ -15,6 +15,7 @@
 #include "audio_services.h"
 #include "audio_services_internal.h"
 #include "custom_assets_internal.h"
+#include "daily_saying_service.h"
 #include "daily_saying_state_internal.h"
 #include "manual_weather_city_state_internal.h"
 #include "network_credentials_state_internal.h"
@@ -344,6 +345,7 @@ extern "C" void app_main(void)
     setenv("TZ", "CST-8", 1);
     tzset();
     restore_system_time_from_rtc();
+    daily_saying_load_custom_override();
     load_battery_charge_history();
     init_shtc3_sensor(i2c);
     sample_battery();

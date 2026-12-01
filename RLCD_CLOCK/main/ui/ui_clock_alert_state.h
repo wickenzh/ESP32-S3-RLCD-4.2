@@ -9,7 +9,8 @@ struct ClockAlertDisplayState {
 ClockAlertDisplayState clock_alert_display_state(int second,
                                                  bool low_battery_mode,
                                                  bool alert_active,
-                                                 int alert_count);
+                                                 int alert_count,
+                                                 bool flash_enabled);
 
 bool clock_alert_display_needs_update(const ClockAlertDisplayState &next,
                                       bool current_visible,

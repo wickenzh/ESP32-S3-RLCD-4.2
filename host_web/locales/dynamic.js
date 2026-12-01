@@ -217,4 +217,6 @@ export const dynamicMessages = [
 ['交互模拟器暂不可用，可展开静态预览。','互動模擬器暫時無法使用，可展開靜態預覽。','シミュレーターは利用できません。静止画プレビューを開けます。','Interactive simulator unavailable. Expand the static previews instead.'],
 ['未加载到模拟器构建信息','未載入模擬器建置資訊','ビルド情報を読み込めませんでした','Simulator build information unavailable'],
 ['返回设备模拟','返回裝置模擬','デバイスに戻る','Back to device'],
+['底部文字不能超过 {0} 个字符。','底部文字不可超過 {0} 個字元。','下部テキストは{0}文字以内にしてください。','Caption text must not exceed {0} characters.'],
+['底部文字过长，UTF-8 编码后不能超过 {0} 字节。','底部文字過長，UTF-8 編碼後不可超過 {0} 位元組。','下部テキストはUTF-8で{0}バイト以内にしてください。','Caption text must not exceed {0} UTF-8 bytes.'],
 ];

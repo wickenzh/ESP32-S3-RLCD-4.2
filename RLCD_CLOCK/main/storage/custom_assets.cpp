@@ -11,6 +11,7 @@
 #include "ota_manifest_limits.h"
 #include "status_gif_contract.h"
 #include "weather_city_contract.h"
+#include "daily_saying_contract.h"
 
 #include "esp_attr.h"
 #include "esp_err.h"
@@ -44,7 +45,7 @@
 #define CUSTOM_ASSETS_DIAG_DUPLICATE_MAIN_GIF_LOG_FORMAT "custom assets diag: duplicate main gif entry"
 #define CUSTOM_ASSETS_DIAG_DUPLICATE_GALLERY_LOG_FORMAT "custom assets diag: duplicate gallery entry index=%u"
 #define CUSTOM_ASSETS_DIAG_DUPLICATE_CONFIG_LOG_FORMAT "custom assets diag: duplicate config entry type=%u"
-#define CUSTOM_ASSETS_DIAG_READY_LOG_FORMAT "custom assets diag: ready main_gif=%d gallery=%d weather_city=%d ota_url=%d"
+#define CUSTOM_ASSETS_DIAG_READY_LOG_FORMAT "custom assets diag: ready main_gif=%d gallery=%d weather_city=%d ota_url=%d daily_saying=%d"
 static const esp_partition_t *s_assets_partition = nullptr;
 static CustomAssetsHeader s_assets_header = {};
 static EXT_RAM_BSS_ATTR CustomAssetEntry s_entries[kCustomAssetMaxEntries] = {};
@@ -78,6 +79,7 @@ constexpr bool custom_asset_type_ids_distinct()
         kCustomAssetTypeGalleryImage,
         kCustomAssetTypeWeatherCity,
         kCustomAssetTypeOtaManifestUrl,
+        kCustomAssetTypeDailySaying,
     };
     for (size_t i = 0; i < array_count(types); ++i) {
         for (size_t j = i + 1; j < array_count(types); ++j) {
@@ -107,11 +109,13 @@ static_assert(kCustomAssetWeatherCityMaxLen + 1 <= kManualWeatherCityLen,
               "custom weather city must fit manual city storage");
 static_assert(kCustomAssetOtaManifestUrlMaxLen + 1 <= kOtaUrlLen,
               "custom OTA manifest URL must fit OTA URL storage");
+static_assert(kCustomAssetDailySayingMaxLen + 1 <= kDailySayingLen,
+              "custom daily saying must fit the saying cache");
 static_assert(kCustomAssetMaxEntries > 0, "custom asset entry limit must be positive");
 static_assert(CustomAssetCatalog::kMaxGalleryImages > 0, "custom gallery image limit must be positive");
 static_assert(CustomAssetCatalog::kMaxGalleryImages <= kCustomAssetMaxEntries,
               "custom gallery image limit must fit entry table");
-static_assert(1 + CustomAssetCatalog::kMaxGalleryImages + 2 <= kCustomAssetMaxEntries,
+static_assert(1 + CustomAssetCatalog::kMaxGalleryImages + 3 <= kCustomAssetMaxEntries,
               "custom entry table must fit GIF, gallery and configuration entries");
 static_assert(sizeof(CustomAssetsHeader) +
                       kCustomAssetMaxEntries * sizeof(CustomAssetEntry) <=
@@ -255,6 +259,8 @@ static bool validate_entry_shape(const CustomAssetEntry &entry)
         valid = custom_asset_text_entry_valid(entry, kCustomAssetWeatherCityMaxLen);
     } else if (entry.type == kCustomAssetTypeOtaManifestUrl) {
         valid = custom_asset_text_entry_valid(entry, kCustomAssetOtaManifestUrlMaxLen);
+    } else if (entry.type == kCustomAssetTypeDailySaying) {
+        valid = custom_asset_text_entry_valid(entry, kCustomAssetDailySayingMaxLen);
     }
     if (!valid) {
         ESP_LOGW(TAG,
@@ -440,7 +446,8 @@ static void log_custom_assets_ready_state()
              s_asset_catalog.main_gif() ? 1 : 0,
              s_asset_catalog.gallery_count(),
              s_asset_catalog.weather_city() ? 1 : 0,
-             s_asset_catalog.ota_manifest_url() ? 1 : 0);
+             s_asset_catalog.ota_manifest_url() ? 1 : 0,
+             s_asset_catalog.daily_saying() ? 1 : 0);
     if (s_asset_catalog.main_gif() &&
         esp_log_level_get(TAG) >= ESP_LOG_DEBUG) {
         for (int frame : kCustomAssetDiagGifFrames) {
@@ -564,4 +571,9 @@ bool custom_assets_read_weather_city(char *out, size_t out_len)
 bool custom_assets_read_ota_manifest_url(char *out, size_t out_len)
 {
     return custom_assets_read_text(s_asset_catalog.ota_manifest_url(), out, out_len);
+}
+
+bool custom_assets_read_daily_saying(char *out, size_t out_len)
+{
+    return custom_assets_read_text(s_asset_catalog.daily_saying(), out, out_len);
 }

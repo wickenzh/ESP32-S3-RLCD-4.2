@@ -18,6 +18,7 @@ struct SettingsSecondaryStateSnapshot {
     uint8_t alarm_hour;
     uint8_t alarm_minute;
     bool xiaozhi_auto_return_enabled;
+    bool alert_flash_enabled;
 };
 
 bool settings_secondary_index_valid(int index);

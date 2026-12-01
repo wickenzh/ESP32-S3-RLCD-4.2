@@ -26,11 +26,13 @@ public:
     const CustomAssetEntry *gallery_at(int index) const;
     const CustomAssetEntry *weather_city() const;
     const CustomAssetEntry *ota_manifest_url() const;
+    const CustomAssetEntry *daily_saying() const;
 
 private:
     const CustomAssetEntry *main_gif_ = nullptr;
     const CustomAssetEntry *gallery_[kMaxGalleryImages] = {};
     const CustomAssetEntry *weather_city_ = nullptr;
     const CustomAssetEntry *ota_manifest_url_ = nullptr;
+    const CustomAssetEntry *daily_saying_ = nullptr;
     int gallery_count_ = 0;
 };

@@ -13,10 +13,13 @@ static_assert(kAlertVisibilityPeriodSeconds > 0,
 ClockAlertDisplayState clock_alert_display_state(int second,
                                                  bool low_battery_mode,
                                                  bool alert_active,
-                                                 int alert_count)
+                                                 int alert_count,
+                                                 bool flash_enabled)
 {
     ClockAlertDisplayState state = {};
-    state.visible = !low_battery_mode && alert_active && alert_count > 0 &&
+    const bool alert_present =
+        !low_battery_mode && alert_active && alert_count > 0;
+    state.visible = alert_present && flash_enabled &&
                     second % kAlertVisibilityPeriodSeconds == 0;
     state.index = alert_count > 0
                       ? (second / kAlertVisibilityPeriodSeconds) % alert_count

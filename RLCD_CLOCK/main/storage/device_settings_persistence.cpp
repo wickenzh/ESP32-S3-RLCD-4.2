@@ -1,4 +1,4 @@
-// 负责声音、工作页、小智自动返回和图库周期设置的条件写入与 NVS 提交。
+// 负责声音、工作页、小智自动返回、预警闪烁和图库周期设置的条件写入与 NVS 提交。
 #include "device_settings_persistence.h"
 
 #include "app_metadata.h"
@@ -7,6 +7,7 @@
 #include "network_config_keys.h"
 #include "network_config_nvs.h"
 #include "network_page_storage.h"
+#include "ui_alert_flash_state_internal.h"
 #include "ui_gallery_rotation_state_internal.h"
 #include "ui_work_page_catalog_internal.h"
 #include "ui_work_page_order_policy.h"
@@ -21,15 +22,18 @@ using network_page_storage::kPageMaskV6Key;
 using network_page_storage::write_work_page_order_nvs;
 using network_config_keys::kXiaozhiAutoReturnKey;
 using network_config_keys::kGalleryRotationKey;
+using network_config_keys::kWeatherAlertFlashKey;
 
 namespace {
 constexpr const char *kNvsActionSavingHourlyReminder = "saving hourly reminder";
 constexpr const char *kNvsActionSavingPageSettings = "saving page settings";
 constexpr const char *kNvsActionSavingPageOrder = "saving page order";
 constexpr const char *kNvsActionSavingXiaozhiAutoReturn = "saving Xiaozhi auto return";
+constexpr const char *kNvsActionSavingWeatherAlertFlash = "saving weather alert flash";
 constexpr const char *kNvsActionSavingGalleryRotation = "saving gallery rotation";
 constexpr const char *kNvsFailureContextPageSettings = "page settings";
 constexpr const char *kNvsFailureContextXiaozhiAutoReturn = "Xiaozhi auto return";
+constexpr const char *kNvsFailureContextWeatherAlertFlash = "weather alert flash";
 constexpr const char *kNvsFailureContextGalleryRotation = "gallery rotation";
 #define NVS_SAVE_HOURLY_REMINDER_FAILED_FORMAT "nvs save hourly reminder failed: %s"
 #define NVS_SAVE_PAGE_ORDER_FAILED_FORMAT "nvs save page order failed: %s"
@@ -151,6 +155,18 @@ bool set_xiaozhi_auto_return_setting(bool enabled)
         return false;
     }
     xiaozhi_auto_return_enabled_store(enabled);
+    return true;
+}
+
+bool set_weather_alert_flash_setting(bool enabled)
+{
+    if (!save_changed_u8_setting(kNvsActionSavingWeatherAlertFlash,
+                                 kNvsFailureContextWeatherAlertFlash,
+                                 kWeatherAlertFlashKey,
+                                 bool_to_nvs_u8(enabled))) {
+        return false;
+    }
+    weather_alert_flash_enabled_store(enabled);
     return true;
 }
 

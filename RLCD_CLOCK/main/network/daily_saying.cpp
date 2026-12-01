@@ -6,6 +6,7 @@
 #include "daily_saying_service.h"
 #include "daily_saying_state_internal.h"
 #include "daily_saying_parser.h"
+#include "custom_assets.h"
 #include "network_http_client.h"
 #include "network_http_retry_policy.h"
 #include "network_sync_runtime.h"
@@ -22,6 +23,10 @@
 #define DAILY_SAYING_UPDATE_FAILED_LOG_FORMAT "daily saying update failed attempts=%d http=%d parse=%d long=%d"
 #define DAILY_SAYING_STATE_PUBLISH_FAILED_LOG_FORMAT "daily saying state publish failed"
 #define DAILY_SAYING_UPDATED_LOG_FORMAT "daily saying updated"
+#define DAILY_SAYING_CUSTOM_TOO_LONG_LOG_FORMAT "daily saying custom asset too long chars=%d"
+#define DAILY_SAYING_CUSTOM_LOAD_FAILED_LOG_FORMAT "daily saying custom asset publish failed"
+#define DAILY_SAYING_CUSTOM_LOADED_LOG_FORMAT "daily saying custom override loaded"
+#define DAILY_SAYING_CUSTOM_SKIP_FETCH_LOG_FORMAT "daily saying custom override active, skip fetch"
 
 namespace {
 constexpr const char *kDailySayingUrl = "https://uapis.cn/api/v1/saying";
@@ -103,8 +108,44 @@ bool settle_before_next_daily_saying_attempt()
 }
 } // namespace
 
+namespace {
+bool s_custom_override = false;
+}
+
+bool daily_saying_custom_override_active()
+{
+    return s_custom_override;
+}
+
+void daily_saying_load_custom_override()
+{
+    s_custom_override = false;
+    char text[kDailySayingLen] = {};
+    if (!custom_assets_read_daily_saying(text, sizeof(text))) {
+        return;
+    }
+    int chars = 0;
+    if (!daily_saying_parser::within_length(text, &chars)) {
+        ESP_LOGW(TAG, DAILY_SAYING_CUSTOM_TOO_LONG_LOG_FORMAT, chars);
+        return;
+    }
+    time_t synced_at = 0;
+    time(&synced_at);
+    if (!daily_saying_state_publish(text, synced_at)) {
+        ESP_LOGW(TAG, DAILY_SAYING_CUSTOM_LOAD_FAILED_LOG_FORMAT);
+        return;
+    }
+    s_custom_override = true;
+    notify_ui_task();
+    ESP_LOGI(TAG, DAILY_SAYING_CUSTOM_LOADED_LOG_FORMAT);
+}
+
 bool perform_daily_saying_update()
 {
+    if (s_custom_override) {
+        ESP_LOGI(TAG, DAILY_SAYING_CUSTOM_SKIP_FETCH_LOG_FORMAT);
+        return true;
+    }
     if (!network_sync_continuation_allowed()) {
         return false;
     }

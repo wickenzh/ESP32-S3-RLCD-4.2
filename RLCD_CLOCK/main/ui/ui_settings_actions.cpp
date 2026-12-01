@@ -10,6 +10,7 @@
 #include "chime_runtime_state.h"
 #include "chime_settings.h"
 #include "custom_assets.h"
+#include "daily_saying_service.h"
 #include "manual_weather_city_state.h"
 #include "network_config.h"
 #include "device_settings_persistence.h"
@@ -20,6 +21,7 @@
 #include "ota_services.h"
 #include "pomodoro_services.h"
 #include "setup_portal_control.h"
+#include "ui_alert_flash_state.h"
 #include "ui_info_page_state_internal.h"
 #include "ui_gallery_rotation_state.h"
 #include "ui_settings_activity_state.h"
@@ -53,6 +55,7 @@ constexpr const char *kManualWeatherCityAutoFeedback = "已恢复自动定位";
 constexpr const char *kManualNtpSyncFeedback = "正在同步时间...";
 constexpr const char *kManualWeatherSyncFeedback = "正在同步天气...";
 constexpr const char *kManualSayingSyncFeedback = "正在更新一言...";
+constexpr const char *kCustomSayingActiveFeedback = "自定义文字已生效";
 constexpr const char *kSoundVolumeFeedbackFormat = "音量 %d%%";
 constexpr const char *kSoundIndexFeedbackFormat = "声音 %d";
 constexpr const char *kHourlyChimeEnabledFeedback = "整点提醒已开启";
@@ -67,6 +70,8 @@ constexpr const char *kXiaozhiHomeBlockedFeedback = "小智AI不能设为主页"
 constexpr const char *kPomodoroRunningFeedback = "请先取消番茄钟";
 constexpr const char *kXiaozhiAutoReturnEnabledFeedback = "小智节能已开启";
 constexpr const char *kXiaozhiAutoReturnDisabledFeedback = "小智节能已关闭";
+constexpr const char *kAlertFlashEnabledFeedback = "预警闪烁已开启";
+constexpr const char *kAlertFlashDisabledFeedback = "预警闪烁已关闭";
 constexpr const char *kGalleryRotationBuiltinFeedback = "默认图片固定24h";
 constexpr const char *kGalleryRotationFeedbackFormat = "图片切换 %s";
 constexpr const char *kAlarmDisabledFeedback = "闹钟已关闭";
@@ -247,6 +252,11 @@ void handle_network_settings_action(int selected)
                                    MANUAL_WEATHER_SYNC_REQUESTED_LOG,
                                    kManualWeatherSyncBit);
     } else if (selected == kNetworkSettingsSayingItem) {
+        if (daily_saying_custom_override_active()) {
+            set_settings_feedback(kCustomSayingActiveFeedback,
+                                  kSettingsFeedbackDefaultMs);
+            return;
+        }
         queue_manual_settings_sync(kSettingsSyncSaying,
                                    kManualSayingSyncFeedback,
                                    MANUAL_SAYING_SYNC_REQUESTED_LOG,
@@ -375,6 +385,17 @@ void handle_display_settings_action(
         }
         set_settings_feedback(enabled ? kXiaozhiAutoReturnEnabledFeedback
                                       : kXiaozhiAutoReturnDisabledFeedback,
+                              kSettingsFeedbackDefaultMs);
+        return;
+    }
+    if (selected == kDisplaySettingsAlertFlashItem) {
+        const bool enabled = !weather_alert_flash_enabled_load();
+        if (!set_weather_alert_flash_setting(enabled)) {
+            set_settings_feedback(kSettingsSaveFailedFeedback, kSettingsFeedbackDefaultMs);
+            return;
+        }
+        set_settings_feedback(enabled ? kAlertFlashEnabledFeedback
+                                      : kAlertFlashDisabledFeedback,
                               kSettingsFeedbackDefaultMs);
         return;
     }

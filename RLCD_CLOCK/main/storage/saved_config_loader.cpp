@@ -17,6 +17,7 @@
 #include "weather_provider.h"
 #include "network_weather_city_storage.h"
 #include "offline_mode_state_internal.h"
+#include "ui_alert_flash_state_internal.h"
 #include "ui_gallery_rotation_state_internal.h"
 #include "ui_work_page_catalog_internal.h"
 #include "xiaozhi_auto_return_state_internal.h"
@@ -42,6 +43,7 @@ using network_config_keys::kWifiPreferredSlotKey;
 using network_config_keys::kWifiSsidKey;
 using network_config_keys::kXiaozhiAutoReturnKey;
 using network_config_keys::kGalleryRotationKey;
+using network_config_keys::kWeatherAlertFlashKey;
 
 namespace {
 constexpr uint8_t work_page_mask_bit(int page)
@@ -77,6 +79,7 @@ struct LoadedSavedConfig {
     uint8_t page_mask;
     uint8_t offline;
     uint8_t xiaozhi_auto_return;
+    uint8_t alert_flash;
     uint8_t gallery_rotation;
     uint8_t preferred_wifi_slot;
     uint8_t weather_provider;
@@ -159,6 +162,7 @@ void initialize_loaded_saved_config(LoadedSavedConfig *loaded)
     loaded->volume = chime_settings::kDefaultVolumePercent;
     loaded->page_mask = kPageMaskV5KnownBits;
     loaded->xiaozhi_auto_return = kDefaultXiaozhiAutoReturnEnabled ? 1 : 0;
+    loaded->alert_flash = kDefaultWeatherAlertFlashEnabled ? 1 : 0;
     loaded->gallery_rotation = kDefaultGalleryRotationPeriod;
     loaded->preferred_wifi_slot =
         static_cast<uint8_t>(WifiCredentialSlot::kSlotA);
@@ -202,6 +206,8 @@ void read_saved_config(nvs_handle_t nvs, LoadedSavedConfig *loaded)
     loaded->weather_provider = read_nvs_u8_or_default(nvs, network_config_keys::kWeatherProviderKey, 0);
     loaded->xiaozhi_auto_return = read_nvs_u8_or_default(
         nvs, kXiaozhiAutoReturnKey, kDefaultXiaozhiAutoReturnEnabled ? 1 : 0);
+    loaded->alert_flash = read_nvs_u8_or_default(
+        nvs, kWeatherAlertFlashKey, kDefaultWeatherAlertFlashEnabled ? 1 : 0);
     loaded->gallery_rotation = read_nvs_u8_or_default(
         nvs, kGalleryRotationKey, kDefaultGalleryRotationPeriod);
     loaded->preferred_wifi_slot = read_nvs_u8_or_default(
@@ -259,6 +265,7 @@ bool apply_loaded_config(const LoadedSavedConfig &loaded)
     chime_runtime_snapshot_store(chime);
     offline_mode_enabled_store(nvs_u8_to_bool(loaded.offline));
     xiaozhi_auto_return_enabled_store(nvs_u8_to_bool(loaded.xiaozhi_auto_return));
+    weather_alert_flash_enabled_store(nvs_u8_to_bool(loaded.alert_flash));
     gallery_rotation_period_store(loaded.gallery_rotation);
     return apply_loaded_page_config(loaded.page_mask, loaded.page_order, loaded.have_page_order);
 }

@@ -51,7 +51,7 @@
             <div><span>GIF 动图</span><strong>84 x 84 / 60 帧</strong></div>
             <div><span>静图</span><strong>220 x 208 / 最多 24 张</strong></div>
           </div>
-          <p id="summaryNote" class="summary-note">资源包支持 GIF、静图和兜底配置。
+          <p id="summaryNote" class="summary-note">资源包支持 GIF、静图、兜底配置和图片时钟底部文字。
 写入并重启后，优先加载自定义资源。</p>
           <div class="summary-actions">
             <button id="buildAssetsBtn" class="primary-button" type="button">③ 生成资源包</button>
@@ -62,6 +62,20 @@
           <p id="assetReadyMessage" role="status"></p>
           <button id="goToWriterBtn" class="primary-button" type="button">前往资源写入</button>
         </div>
+
+        <section class="saying-feature-card" aria-label="图片时钟底部文字">
+          <div class="saying-feature-head">
+            <h2>图片时钟底部文字</h2>
+            <span id="gallerySayingStatus" class="saying-status">当前使用每日 API 获取</span>
+          </div>
+          <div class="saying-feature-row">
+            <input id="gallerySayingInput" type="text" maxlength="22" value="" placeholder="留空则使用每日 API 获取" spellcheck="false" autocomplete="off">
+            <span id="gallerySayingCount" class="saying-count">0/22</span>
+            <button id="gallerySayingRestoreBtn" class="secondary-button" type="button" disabled>恢复 API 获取</button>
+          </div>
+          <p class="saying-hint">最多 22 个字符（中文、英文、标点均按 1 个计）。标点建议使用 ，。！？或英文标点。保存后文字固定，不再 24 小时刷新。随资源包写入并重启后生效。</p>
+        </section>
+
         <div class="asset-grid">
           <div class="asset-card gif-asset-card">
             <h2>GIF 动图（适用天气时钟）</h2>

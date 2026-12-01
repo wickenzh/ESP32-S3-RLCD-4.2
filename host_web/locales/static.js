@@ -249,4 +249,13 @@ export const staticMessages = [
 ['预览图片','預覽圖片','プレビュー画像','Preview image'],
 ['默认读取 GitHub Release 提供的最近版本固件。首次迁移到 v1.5.x 分区表时请使用完整 merged 固件写入 0x0。','預設讀取 GitHub Release 的近期韌體。首次遷移至 v1.5.x 分割表時，請將完整 merged 韌體寫入 0x0。','GitHub Releaseの最近のファームウェアを読み込みます。v1.5.xパーティションへの初回移行は統合版を0x0に書き込んでください。','Recent firmware is loaded from GitHub Releases. For the first migration to v1.5.x partitions, write full merged firmware at 0x0.'],
 ['语言切换仅影响网页工具，固件画面、配网模拟及原始串口输出保持原样。','語言切換僅影響網頁工具；韌體畫面、連網設定模擬及原始序列埠輸出維持原樣。','言語切替はWebツールのみ対象です。ファームウェア画面、Wi-Fi設定デモ、生のシリアル出力は変更しません。','Language changes apply only to the web tools. Firmware screens, the Wi-Fi setup demo and raw serial output remain unchanged.'],
+['资源包支持 GIF、静图、兜底配置和图片时钟底部文字。\n写入并重启后，优先加载自定义资源。','素材包支援 GIF、圖片、備援設定與圖片時鐘底部文字。\n寫入並重新啟動後，優先載入自訂素材。','GIF・画像・予備設定・画像時計の下部テキストを収録できます。\n書き込み後の再起動でカスタム素材を優先します。','Packs include GIFs, images, fallback settings and image-clock caption text.\nCustom assets take priority after writing and rebooting.'],
+['资源包支持 GIF、静图、兜底配置和图片时钟底部文字。','素材包支援 GIF、圖片、備援設定與圖片時鐘底部文字。','GIF・画像・予備設定・画像時計の下部テキストを収録できます。','Packs include GIFs, images, fallback settings and image-clock caption text.'],
+['图片时钟底部文字','圖片時鐘底部文字','画像時計の下部テキスト','Image clock caption'],
+['当前使用每日 API 获取','目前使用每日 API 取得','毎日APIから取得中','Using daily API text'],
+['留空则使用每日 API 获取','留空則使用每日 API 取得','空欄なら毎日APIから取得','Leave empty to use the daily API'],
+['恢复 API 获取','恢復 API 取得','API取得に戻す','Restore API text'],
+['最多 22 个字符（中文、英文、标点均按 1 个计）。标点建议使用 ，。！？或英文标点。保存后文字固定，不再 24 小时刷新。随资源包写入并重启后生效。','最多 22 個字元（中文、英文、標點均計為 1 個）。標點建議使用 ，。！？或英文標點。儲存後文字固定，不再 24 小時重新整理。隨素材包寫入並重新啟動後生效。','最大22文字（中国語・英語・句読点は各1文字）。句読点は，。！？または英字記号を推奨します。保存後は固定され、24時間更新しません。素材パック書き込みと再起動後に有効です。','Up to 22 characters (Chinese, English and punctuation each count as 1). Prefer ，。！？ or ASCII punctuation. After saving, the text stays fixed and does not refresh every 24 hours. It takes effect after writing the asset pack and rebooting.'],
+['自定义 · 写入后不再每日刷新','自訂 · 寫入後不再每日重新整理','カスタム · 書き込み後は毎日更新しない','Custom · no daily refresh after writing'],
+['请先转换 GIF、静图，填写底部文字，或填写至少一项兜底配置。','請先轉換 GIF、靜態圖片，填寫底部文字，或填寫至少一項備援設定。','先にGIF・画像を変換するか、下部テキストまたは予備設定を入力してください。','Convert a GIF or image, enter caption text, or fill in at least one fallback setting first.'],
 ];

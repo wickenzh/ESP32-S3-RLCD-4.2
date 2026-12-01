@@ -209,20 +209,21 @@ void build_settings_preview_page(const char *mode)
         feedback_label = make_label(screen, 24, 246, 352, 20, "页面可开关，也可排序");
     } else if (primary == 2) {
         static const char *display_items[] = {
-            "页面开关", "页面顺序", "小智节能", "闹钟 07:30", "图片切换 6h",
+            "页面开关", "页面顺序", "小智节能", "闹钟 07:30", "预警闪烁", "图片切换 6h",
         };
-        for (int i = 0; i < 5; ++i) {
+        for (int i = 0; i < 6; ++i) {
             settings_layout::GridCell cell = settings_layout::settings_grid_cell(i);
             make_settings_grid_item(screen,
                                     cell.x,
                                     cell.y,
                                     display_items[i],
-                                    i == 4,
+                                    i == 5,
                                     nullptr,
                                     i == 3);
         }
         settings_layout::GridCell auto_return_cell = settings_layout::settings_grid_cell(2);
         settings_layout::GridCell alarm_cell = settings_layout::settings_grid_cell(3);
+        settings_layout::GridCell alert_flash_cell = settings_layout::settings_grid_cell(4);
         make_settings_switch_dot(screen,
                                  alarm_cell.x + settings_layout::kSettingsGridSwitchDotXOffset,
                                  alarm_cell.y + settings_layout::kSettingsGridSwitchDotYOffset,
@@ -231,6 +232,11 @@ void build_settings_preview_page(const char *mode)
         make_settings_switch_dot(screen,
                                  auto_return_cell.x + settings_layout::kSettingsGridSwitchDotXOffset,
                                  auto_return_cell.y + settings_layout::kSettingsGridSwitchDotYOffset,
+                                 true,
+                                 false);
+        make_settings_switch_dot(screen,
+                                 alert_flash_cell.x + settings_layout::kSettingsGridSwitchDotXOffset,
+                                 alert_flash_cell.y + settings_layout::kSettingsGridSwitchDotYOffset,
                                  true,
                                  false);
         feedback_label = make_label(screen, 24, 246, 352, 20, "仅自定义图片可调整切换时间");

@@ -30,6 +30,7 @@
 #include "weather_city_text.h"
 #include "xiaozhi_ai.h"
 #include "xiaozhi_auto_return_state_internal.h"
+#include "ui_alert_flash_state_internal.h"
 #include "ui_gallery_rotation_state_internal.h"
 
 #include <esp_log.h>
@@ -190,6 +191,7 @@ static void reset_saved_config_runtime_state()
     clear_wifi_station_ip();
     offline_mode_enabled_store(false);
     xiaozhi_auto_return_enabled_store(kDefaultXiaozhiAutoReturnEnabled);
+    weather_alert_flash_enabled_store(kDefaultWeatherAlertFlashEnabled);
     gallery_rotation_period_store(kDefaultGalleryRotationPeriod);
     chime_runtime_snapshot_store({
         false,

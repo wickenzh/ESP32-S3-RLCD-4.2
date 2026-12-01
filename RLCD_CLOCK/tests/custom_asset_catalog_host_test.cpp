@@ -45,12 +45,17 @@ int main()
     CustomAssetEntry duplicate_city = entry(kCustomAssetTypeWeatherCity, 0);
     CustomAssetEntry ota = entry(kCustomAssetTypeOtaManifestUrl, 0);
     CustomAssetEntry duplicate_ota = entry(kCustomAssetTypeOtaManifestUrl, 0);
+    CustomAssetEntry saying = entry(kCustomAssetTypeDailySaying, 0);
+    CustomAssetEntry duplicate_saying = entry(kCustomAssetTypeDailySaying, 0);
     assert(catalog.add(&city) == CustomAssetCatalogStatus::kAdded);
     assert(catalog.add(&duplicate_city) == CustomAssetCatalogStatus::kDuplicateConfig);
     assert(catalog.add(&ota) == CustomAssetCatalogStatus::kAdded);
     assert(catalog.add(&duplicate_ota) == CustomAssetCatalogStatus::kDuplicateConfig);
+    assert(catalog.add(&saying) == CustomAssetCatalogStatus::kAdded);
+    assert(catalog.add(&duplicate_saying) == CustomAssetCatalogStatus::kDuplicateConfig);
     assert(catalog.weather_city() == &city);
     assert(catalog.ota_manifest_url() == &ota);
+    assert(catalog.daily_saying() == &saying);
     assert(catalog.available());
 
     CustomAssetEntry unsupported = entry(99, 0);
@@ -62,6 +67,7 @@ int main()
     assert(catalog.main_gif() == nullptr);
     assert(catalog.weather_city() == nullptr);
     assert(catalog.ota_manifest_url() == nullptr);
+    assert(catalog.daily_saying() == nullptr);
     assert(catalog.gallery_count() == 0);
 
     CustomAssetEntry full_gallery[CustomAssetCatalog::kMaxGalleryImages + 1] = {};

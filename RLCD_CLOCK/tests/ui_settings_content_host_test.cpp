@@ -51,6 +51,12 @@ int main()
                   "Xiaozhi power saving must use the left cell of the second row");
     static_assert(kDisplaySettingsAlarmItem == 3,
                   "alarm must use the right cell of the second row");
+    static_assert(kDisplaySettingsAlertFlashItem == 4,
+                  "alert flash must use the left cell of the third row");
+    static_assert(kDisplaySettingsGalleryRotationItem == 5,
+                  "gallery rotation must use the right cell of the third row");
+    static_assert(kDisplaySettingsSecondaryCount == 6,
+                  "display settings must show six compact buttons");
     SettingsSecondaryStateSnapshot state = {};
     state.volume_percent = 60;
     state.sound_index = 2;
@@ -85,6 +91,7 @@ int main()
     expect_text(items, kDisplaySettingsOrderItem, "页面顺序");
     expect_text(items, kDisplaySettingsXiaozhiAutoReturnItem, "小智节能");
     expect_text(items, kDisplaySettingsAlarmItem, "闹钟 --:--");
+    expect_text(items, kDisplaySettingsAlertFlashItem, "预警闪烁");
     expect_text(items, kDisplaySettingsGalleryRotationItem, "图片切换 24h");
 
     gallery_rotation_period_store(kGalleryRotation30Minutes);

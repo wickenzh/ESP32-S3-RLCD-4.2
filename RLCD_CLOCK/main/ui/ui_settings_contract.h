@@ -24,7 +24,8 @@ inline constexpr int kDisplaySettingsPageSwitchItem = 0;
 inline constexpr int kDisplaySettingsOrderItem = 1;
 inline constexpr int kDisplaySettingsXiaozhiAutoReturnItem = 2;
 inline constexpr int kDisplaySettingsAlarmItem = 3;
-inline constexpr int kDisplaySettingsGalleryRotationItem = 4;
+inline constexpr int kDisplaySettingsAlertFlashItem = 4;
+inline constexpr int kDisplaySettingsGalleryRotationItem = 5;
 inline constexpr int kDisplaySettingsSecondaryCount =
     kDisplaySettingsGalleryRotationItem + 1;
 inline constexpr int kDisplaySettingsGridItemCount =
@@ -59,6 +60,12 @@ static_assert(kSettingsPrimarySystem + 1 == kSettingsPrimaryCount,
 static_assert(kDisplaySettingsXiaozhiAutoReturnItem + 1 ==
                   kDisplaySettingsAlarmItem,
               "Xiaozhi power saving must remain immediately above alarm");
+static_assert(kDisplaySettingsXiaozhiAutoReturnItem + 2 ==
+                  kDisplaySettingsAlertFlashItem,
+              "alert flash must sit directly below Xiaozhi power saving");
+static_assert(kDisplaySettingsAlertFlashItem + 1 ==
+                  kDisplaySettingsGalleryRotationItem,
+              "gallery rotation must sit to the right of alert flash");
 static_assert(kDisplaySettingsSecondaryCount ==
                   kDisplaySettingsGalleryRotationItem + 1,
               "display settings count must include gallery rotation");

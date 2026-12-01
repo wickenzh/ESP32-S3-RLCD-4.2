@@ -32,6 +32,7 @@ constexpr const char *kSettingsPageOrderText = "页面顺序";
 constexpr const char *kSettingsAlarmOffText = "闹钟 --:--";
 constexpr const char *kSettingsAlarmOnFormat = "闹钟 %02d:%02d";
 constexpr const char *kSettingsXiaozhiAutoReturnText = "小智节能";
+constexpr const char *kSettingsAlertFlashText = "预警闪烁";
 constexpr const char *kSettingsGalleryRotationFormat = "图片切换 %s";
 constexpr const char *kSettingsOfflineFormat = "离线模式 %s";
 constexpr const char *kSettingsOfflineOnText = "开";
@@ -136,6 +137,9 @@ void populate_settings_secondary_items(
         set_secondary_text(secondary_items,
                            kDisplaySettingsXiaozhiAutoReturnItem,
                            kSettingsXiaozhiAutoReturnText);
+        set_secondary_text(secondary_items,
+                           kDisplaySettingsAlertFlashItem,
+                           kSettingsAlertFlashText);
         format_secondary_text(
             secondary_items,
             kDisplaySettingsGalleryRotationItem,

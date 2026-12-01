@@ -8,6 +8,7 @@ const TYPE_MAIN_GIF = 1;
 const TYPE_GALLERY_IMAGE = 2;
 const TYPE_WEATHER_CITY = 3;
 const TYPE_OTA_MANIFEST_URL = 4;
+const TYPE_DAILY_SAYING = 5;
 const GIF_WIDTH = 84;
 const GIF_HEIGHT = 84;
 const GIF_FRAMES = 60;
@@ -16,12 +17,14 @@ const IMAGE_HEIGHT = 208;
 const MAX_IMAGES = 24;
 const MAX_WEATHER_CITY_BYTES = 31;
 const MAX_OTA_MANIFEST_URL_BYTES = 255;
+const MAX_DAILY_SAYING_CHARS = 22;
+const MAX_DAILY_SAYING_BYTES = 159;
 const PARTITION_TABLE_OFFSET = 0x8000;
 const PARTITION_TABLE_SIZE = 0x1000;
 const FIRMWARE_RELEASES_MANIFEST_URL = "./firmware/releases.json";
 const FIRMWARE_RELEASES_SOURCE_URL = "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases";
 const HOST_WEB_VERSION = "v1.0.12";
-const DEFAULT_SUMMARY_NOTE = "资源包支持 GIF、静图和兜底配置。\n写入并重启后，优先加载自定义资源。";
+const DEFAULT_SUMMARY_NOTE = "资源包支持 GIF、静图、兜底配置和图片时钟底部文字。\n写入并重启后，优先加载自定义资源。";
 const MERGED_TARGET = {
   value: "merged",
   get label() { return tr("0x0：完整 merged 固件"); },
@@ -1080,6 +1083,47 @@ function normalizeWeatherCityInput() {
   return value;
 }
 
+function unicodeCharCount(text) {
+  return Array.from(text || "").length;
+}
+
+function clipDailySayingInput(value) {
+  const chars = Array.from(value || "");
+  if (chars.length <= MAX_DAILY_SAYING_CHARS) return value || "";
+  return chars.slice(0, MAX_DAILY_SAYING_CHARS).join("");
+}
+
+function normalizeDailySayingInput() {
+  const raw = ($("#gallerySayingInput")?.value || "").trim();
+  if (!raw) return "";
+  const value = clipDailySayingInput(raw);
+  if (unicodeCharCount(value) > MAX_DAILY_SAYING_CHARS) {
+    throw new LocalizedError(() => tr`底部文字不能超过 ${MAX_DAILY_SAYING_CHARS} 个字符。`);
+  }
+  const bytes = utf8Bytes(value);
+  if (bytes.byteLength > MAX_DAILY_SAYING_BYTES) {
+    throw new LocalizedError(() => tr`底部文字过长，UTF-8 编码后不能超过 ${MAX_DAILY_SAYING_BYTES} 字节。`);
+  }
+  return value;
+}
+
+function syncDailySayingControls() {
+  const input = $("#gallerySayingInput");
+  const count = $("#gallerySayingCount");
+  const status = $("#gallerySayingStatus");
+  const restore = $("#gallerySayingRestoreBtn");
+  if (!input || !count || !status || !restore) return;
+  const clipped = clipDailySayingInput(input.value);
+  if (clipped !== input.value) input.value = clipped;
+  const chars = unicodeCharCount(input.value);
+  const custom = input.value.trim().length > 0;
+  setText(count, () => `${chars}/${MAX_DAILY_SAYING_CHARS}`);
+  count.classList.toggle("is-max", chars >= MAX_DAILY_SAYING_CHARS);
+  status.classList.toggle("is-custom", custom);
+  setText(status, () => custom ? tr("自定义 · 写入后不再每日刷新") : tr("当前使用每日 API 获取"));
+  restore.disabled = !custom;
+}
+
 function normalizeOtaManifestInput() {
   const value = ($("#customOtaServer")?.value || "").trim();
   if (!value) return "";
@@ -1121,8 +1165,10 @@ function collectCustomConfigEntries() {
   const entries = [];
   const city = normalizeWeatherCityInput();
   const otaManifestUrl = normalizeOtaManifestInput();
+  const saying = normalizeDailySayingInput();
   if (city) entries.push(makeTextAssetEntry(TYPE_WEATHER_CITY, city));
   if (otaManifestUrl) entries.push(makeTextAssetEntry(TYPE_OTA_MANIFEST_URL, otaManifestUrl));
+  if (saying) entries.push(makeTextAssetEntry(TYPE_DAILY_SAYING, saying));
   return entries;
 }
 
@@ -1140,7 +1186,7 @@ function buildAssetPackage() {
   entries.push(...convertedImages);
   entries.push(...configEntries);
   if (entries.length === 0) {
-    setText($("#assetResult"), () => tr("请先转换 GIF、静图，或填写至少一项兜底配置。"));
+    setText($("#assetResult"), () => tr("请先转换 GIF、静图，填写底部文字，或填写至少一项兜底配置。"));
     return;
   }
 
@@ -2368,6 +2414,17 @@ $("#previewImagesBtn").addEventListener("click", () => convertImages().catch((er
 $("#clearImagesBtn").addEventListener("click", clearImageConversions);
 $("#customWeatherCity").addEventListener("input", invalidateGeneratedAssets);
 $("#customOtaServer").addEventListener("input", invalidateGeneratedAssets);
+$("#gallerySayingInput").addEventListener("input", () => {
+  syncDailySayingControls();
+  invalidateGeneratedAssets();
+});
+$("#gallerySayingRestoreBtn").addEventListener("click", () => {
+  const input = $("#gallerySayingInput");
+  if (input) input.value = "";
+  syncDailySayingControls();
+  invalidateGeneratedAssets();
+});
+syncDailySayingControls();
 $("#buildAssetsBtn").addEventListener("click", buildAssetPackage);
 $("#goToAssetsFromWriterBtn").addEventListener("click", () => {
   activateTab("assets");

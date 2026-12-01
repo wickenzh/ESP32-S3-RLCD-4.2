@@ -52,6 +52,7 @@ idf_component_register(
         "ui/ui_history_window.cpp"
         "ui/ui_gallery.cpp"
         "ui/ui_gallery_selection.cpp"
+        "ui/ui_alert_flash_state.cpp"
         "ui/ui_gallery_rotation_state.cpp"
         "ui/ui_flip_clock.cpp"
         "ui/ui_flip_clock_runtime.cpp"

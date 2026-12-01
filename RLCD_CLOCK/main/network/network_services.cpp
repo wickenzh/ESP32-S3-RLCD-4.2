@@ -140,6 +140,9 @@ static bool weather_cache_complete_for_current_hour(time_t now,
 
 static bool saying_cache_current_day(time_t now)
 {
+    if (daily_saying_custom_override_active()) {
+        return true;
+    }
     DailySayingCacheSnapshot snapshot;
     if (!daily_saying_cache_snapshot_load(&snapshot) || !snapshot.available) {
         return false;

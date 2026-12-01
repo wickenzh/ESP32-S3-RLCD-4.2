@@ -2,3 +2,5 @@
 #pragma once
 
 bool perform_daily_saying_update();
+bool daily_saying_custom_override_active();
+void daily_saying_load_custom_override();

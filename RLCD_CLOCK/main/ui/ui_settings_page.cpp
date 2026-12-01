@@ -10,6 +10,7 @@
 
 #include "ota_runtime_state.h"
 #include "ota_services.h"
+#include "ui_alert_flash_state.h"
 #include "ui_page_state.h"
 #include "ui_settings_content.h"
 #include "ui_settings_feedback.h"
@@ -91,6 +92,8 @@ SettingsSecondaryStateSnapshot settings_secondary_state_snapshot(
             snapshot.alarm_minute = alarm.minute;
             snapshot.xiaozhi_auto_return_enabled =
                 xiaozhi_auto_return_enabled_load();
+            snapshot.alert_flash_enabled =
+                weather_alert_flash_enabled_load();
         }
     }
     return snapshot;
@@ -494,11 +497,16 @@ void update_settings_switch_slot(int index,
                !navigation.page_toggle_mode &&
                !navigation.page_order_mode &&
                (index == kDisplaySettingsAlarmItem ||
-                index == kDisplaySettingsXiaozhiAutoReturnItem)) {
+                index == kDisplaySettingsXiaozhiAutoReturnItem ||
+                index == kDisplaySettingsAlertFlashItem)) {
         dot_visible = true;
-        dot_on = index == kDisplaySettingsAlarmItem
-                     ? secondary_state.alarm_enabled
-                     : secondary_state.xiaozhi_auto_return_enabled;
+        if (index == kDisplaySettingsAlarmItem) {
+            dot_on = secondary_state.alarm_enabled;
+        } else if (index == kDisplaySettingsXiaozhiAutoReturnItem) {
+            dot_on = secondary_state.xiaozhi_auto_return_enabled;
+        } else {
+            dot_on = secondary_state.alert_flash_enabled;
+        }
     }
     if (s_settings_switch_dots[index]) {
         set_obj_visible(s_settings_switch_dots[index], dot_visible);

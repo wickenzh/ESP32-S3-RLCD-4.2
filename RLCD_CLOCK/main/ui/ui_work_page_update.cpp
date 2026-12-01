@@ -3,6 +3,7 @@
 #include "ui_aggregate_clock.h"
 
 #include "sensor_time.h"
+#include "ui_alert_flash_state.h"
 #include "ui_clock_alert_state.h"
 #include "ui_clock_runtime.h"
 #include "ui_clock_time.h"
@@ -74,10 +75,12 @@ bool update_weather_alert_state(const struct tm &local,
         weather_alert_status_snapshot_load();
     const bool alert_changed = alert.version != alert_version;
     alert_version = alert.version;
-    ClockAlertDisplayState next_alert = clock_alert_display_state(local.tm_sec,
-                                                                 low_battery_mode,
-                                                                 alert.active,
-                                                                 alert.count);
+    ClockAlertDisplayState next_alert = clock_alert_display_state(
+        local.tm_sec,
+        low_battery_mode,
+        alert.active,
+        alert.count,
+        weather_alert_flash_enabled_load());
     if (!clock_alert_display_needs_update(next_alert,
                                           alert_visible,
                                           alert_index,

@@ -9,6 +9,7 @@ void CustomAssetCatalog::reset()
     memset(gallery_, 0, sizeof(gallery_));
     weather_city_ = nullptr;
     ota_manifest_url_ = nullptr;
+    daily_saying_ = nullptr;
     gallery_count_ = 0;
 }
 
@@ -52,6 +53,13 @@ CustomAssetCatalogStatus CustomAssetCatalog::add(const CustomAssetEntry *entry)
         ota_manifest_url_ = entry;
         return CustomAssetCatalogStatus::kAdded;
     }
+    if (entry->type == kCustomAssetTypeDailySaying) {
+        if (daily_saying_) {
+            return CustomAssetCatalogStatus::kDuplicateConfig;
+        }
+        daily_saying_ = entry;
+        return CustomAssetCatalogStatus::kAdded;
+    }
     return CustomAssetCatalogStatus::kIgnoredUnsupportedType;
 }
 
@@ -70,7 +78,8 @@ void CustomAssetCatalog::sort_gallery_by_index()
 
 bool CustomAssetCatalog::available() const
 {
-    return main_gif_ || gallery_count_ > 0 || weather_city_ || ota_manifest_url_;
+    return main_gif_ || gallery_count_ > 0 || weather_city_ ||
+           ota_manifest_url_ || daily_saying_;
 }
 
 const CustomAssetEntry *CustomAssetCatalog::main_gif() const
@@ -96,4 +105,9 @@ const CustomAssetEntry *CustomAssetCatalog::weather_city() const
 const CustomAssetEntry *CustomAssetCatalog::ota_manifest_url() const
 {
     return ota_manifest_url_;
+}
+
+const CustomAssetEntry *CustomAssetCatalog::daily_saying() const
+{
+    return daily_saying_;
 }
