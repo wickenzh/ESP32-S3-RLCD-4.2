@@ -1121,7 +1121,7 @@ function syncDailySayingControls() {
   count.classList.toggle("is-max", chars >= MAX_DAILY_SAYING_CHARS);
   status.classList.toggle("is-custom", custom);
   setText(status, () => custom ? tr("自定义 · 写入后不再每日刷新") : tr("当前使用每日 API 获取"));
-  restore.disabled = !custom;
+  restore.disabled = false;
 }
 
 function normalizeOtaManifestInput() {

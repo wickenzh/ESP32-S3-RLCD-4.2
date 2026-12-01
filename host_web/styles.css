@@ -373,13 +373,19 @@ label span,
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 10px;
+  min-width: 0;
+  flex-wrap: nowrap;
 }
 
 .saying-feature-head h2 {
   margin: 0;
+  min-width: 0;
   font-size: 18px;
   line-height: 1.2;
   font-weight: 760;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .saying-status {
@@ -403,7 +409,13 @@ label span,
   width: 100%;
   min-width: 0;
   height: 36px;
+  max-height: 36px;
   padding: 0 10px;
+  white-space: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  text-overflow: clip;
+  field-sizing: fixed;
 }
 
 .saying-count {
