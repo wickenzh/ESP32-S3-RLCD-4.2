@@ -1,6 +1,20 @@
 {
-  "latest": "v1.6.21",
+  "latest": "v1.6.22",
   "items": [
+    {
+      "version": "v1.6.22",
+      "notes": "v1.6.22：共 2 项更新。\n1. 设置 → 显示设置新增「预警闪烁」开关，样式与「小智节能」相同，默认开启。该开关只控制…\n2. 在网页上位机「资源制作」页可用独立整宽卡片为图片时钟设置或恢复自定义底部文字。自定义文…\n完整说明见源码仓库同版本 Release。",
+      "app": {
+        "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.22/weather_clock_v1.6.22.bin",
+        "sha256": "f4c7abced187d50ed13882f033885a5b6b6e89236f923cecf1484787dcf5f088",
+        "size": 6320720
+      },
+      "merged": {
+        "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.22/weather_clock_v1.6.22_merged.bin",
+        "sha256": "dafd63753034290580dd981a5815a97ffb8c767a00b13ecdf7676bbc0ee8f10f",
+        "size": 16509951
+      }
+    },
     {
       "version": "v1.6.21",
       "notes": "v1.6.21：共 2 项更新。\n1. 聚合时钟顶部状态栏在天气预警生效时每秒闪烁预警文字，与天气时钟共用同一显示逻辑。\n2. 遇到二十四节气当天，聚合时钟公历日号保持不变，右侧两行改为显示「今日」和节气名称；日历…\n完整说明见源码仓库同版本 Release。",
@@ -124,20 +138,6 @@
       "merged": {
         "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.13/weather_clock_v1.6.13_merged.bin",
         "sha256": "1afbcc6a9535b8860cbdfb66b84ae4410d346084dba9722650f19766321fa3f0",
-        "size": 16509951
-      }
-    },
-    {
-      "version": "v1.6.12",
-      "notes": "v1.6.12：共 4 项更新。\n1. 修复 NTP 备用服务器未实际启用的问题，优先使用阿里时间服务器，并启用腾讯与公共时间…\n2. 增强和风天气慢请求与失败阶段诊断，便于定位连接、首包等待及响应耗时异常。\n3. 显示刷新诊断改为每小时汇总，页面切换时仍即时记录，减少重复日志。\n4. 优化天气时钟动画差分绘制，跳过未变化像素，降低秒级动画的处理开销。\n完整说明见源码仓库同版本 Release。",
-      "app": {
-        "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.12/weather_clock_v1.6.12.bin",
-        "sha256": "c6b7b00979805749050348c39754e8f0708e13ee2d1bd674d5e0f3d480d50023",
-        "size": 6311648
-      },
-      "merged": {
-        "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.12/weather_clock_v1.6.12_merged.bin",
-        "sha256": "b4bec35e7218e512788f0e418dc6ae82a5b133d319bddd6b994d8a6896b27ad3",
         "size": 16509951
       }
     }
