@@ -49,8 +49,8 @@ Core goals:
 The default order is shown below. Pages can be disabled or reordered in Settings, while the firmware always keeps at least one work page enabled.
 
 1. **Weather Clock:** time, date, current weather, alerts, local temperature and humidity, battery, and status icons.
-2. **Picture Clock:** local images, a large minute clock, and a daily saying; custom galleries support selectable rotation intervals.
-3. **Weather Board:** city weather, air quality, humidity, wind, sunrise and sunset, alerts, and multi-day forecasts.
+2. **Picture Clock:** local images, a large minute clock, and a daily saying, with an optional custom bottom caption via the asset pack; custom galleries support selectable rotation intervals.
+3. **Weather Board:** city weather, air quality, humidity, wind, sunrise and sunset, alerts, advice, and multi-day forecasts.
 4. **Temperature/Humidity Clock:** high-contrast hours, minutes and seconds, local sensor data, trends, date, and lunar date.
 5. **Calendar:** current-month calendar, lunar dates, festivals, and today highlighting; six-row months keep the current date visible.
 6. **Temperature/Humidity History:** local temperature and humidity history with trend information.
@@ -135,7 +135,7 @@ The device reads an OTA manifest and downloads an App firmware image. When a pub
 - `weather_clock_vX.X.X.bin`: App-only image for OTA or address-specific App flashing while preserving the existing partition table and NVS.
 - `weather_clock_vX.X.X_merged.bin`: complete image containing the bootloader, partition table, OTA data, speech models, and App for recovery or partition-layout changes.
 
-OTA cannot update the partition table. When release notes require a full flash, do not use App-only OTA as a substitute. The desktop client can also write custom image resources; built-in assets remain available as a fallback when custom data is absent or invalid.
+OTA cannot update the partition table. When release notes require a full flash, do not use App-only OTA as a substitute. Devices should use `firmware/latest.json` on each repository's **main** branch and the Release attachments; lightweight tags may still point at the previous main. The desktop client can also write custom image resources; built-in assets remain available as a fallback when custom data is absent or invalid.
 
 ## Open-source Origin and Third-Party Licenses
 

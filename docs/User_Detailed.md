@@ -51,7 +51,9 @@ Weather-service temperature and the onboard sensor describe different locations.
 
 Built-in images match the weekday and change at midnight. Uploaded galleries take priority and can rotate every 30 minutes, 1, 6, 12, or 24 hours, aligned to midnight. Daily text has its own cache.
 
-Weather Board advice is based on today's forecast, so an umbrella recommendation can be valid even when current conditions are clear. Old cached data can remain after a failed request.
+The Picture Clock bottom line can also use custom text. In WeatherClock Studio, open the Create assets page and fill in Image clock caption. The limit is 22 characters (Chinese, English, and punctuation each count as 1). The text is written with the custom asset pack and takes effect after a reboot. Custom text stays fixed and does not refresh every 24 hours. While it is active, the device no longer fetches daily text, and Settings → Network shows "自定义文字已生效".
+
+Weather Board advice is based on today's forecast, so an umbrella recommendation can be valid even when current conditions are clear. Old cached data can remain after a failed request. The bottom advice is built-in local wording, not a sentence returned by the weather API. It is computed from that day's forecast (it does not keep a stale API advice field). The same condition may have a few variants that rotate by date; the wording stays the same when you refresh on the same day.
 
 ## 4. Networks, city, and offline use
 
@@ -71,12 +73,12 @@ Offline mode stops ordinary networking and prevents enabling Weather Clock, Pict
 
 - Network: setup, time sync, weather sync, daily-text refresh, and manual-city status/reset. All weather pages share the result.
 - Sound: select an available sound, volume, hourly reminders, and all-day reminders.
-- Display: page toggles, page order, AI power saving, alarm status, and uploaded-image rotation.
+- Display: page toggles, page order, AI power saving, alarm status, alert flash, and uploaded-image rotation.
 - System: offline mode, network diagnostics, factory reset, device information, and update checks.
 
 Only enabled pages appear in page order. Select with KEY and use BOOT to exchange positions as prompted. The first entry is home. At least one non-AI work page must remain enabled, and AI cannot be first. The history page has no special fixed five-minute return restriction.
 
-AI power saving is enabled by default. After five idle minutes on the AI page it returns home; an active focus timer suspends that return. Built-in images stay on a fixed 24-hour rotation.
+AI power saving is enabled by default. After five idle minutes on the AI page it returns home; an active focus timer suspends that return. Alert flash is enabled by default: on Weather Clock and Aggregate Clock, the top status bar flashes weather alerts when any are active (one alert flashes, multiple alerts rotate). When the switch is off, those two status bars no longer show the alert and return to normal icons such as the hourly chime and Wi-Fi; alert content on other pages is unchanged. Built-in images stay on a fixed 24-hour rotation.
 
 ## 6. Voice, alarms, and focus timers
 
@@ -116,6 +118,8 @@ The browser tool prepares GIFs and image galleries, previews pages, checks and f
 The Firmware page defaults to Online full installation using the latest stable merged firmware. For a first install or partition migration, connect the device and verify an ESP32-S3 chip and known Flash capacity before confirming the overwrite of firmware, partitions and assets; a blank or invalid partition table does not block a full install. To preserve settings or custom assets, cancel and use Advanced firmware flashing with a valid partition table and an App update. Verification failures never write, and completion does not navigate automatically. Phones can browse but cannot perform serial installation.
 
 Quick configuration generates a link to the device's save endpoint. Connect to the device hotspot first. Opening the link submits settings rather than merely prefilling a form. It contains plaintext credentials and must be treated like a password.
+
+The Picture Clock caption can also be set or restored on the Create assets page. To return to daily API text, click Restore API text (the button is available as soon as the page opens; you do not need to enter text first), then generate a pack and write it over the serial port using the same flow as any other asset pack. The restore pack omits that caption entry (WCA1 type 5); after the write and a reboot, the device returns to API mode. Do not rely on generating a normal pack that simply leaves the caption out to clear text already written on the device: serial writes now merge with the on-device pack by type, and types not present in the new pack are kept.
 
 Missing or invalid resources normally fall back to built-in assets. Use tools and addresses matching the current partition layout, and keep original resource files before replacing them.
 

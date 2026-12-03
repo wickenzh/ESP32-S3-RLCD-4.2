@@ -2,7 +2,7 @@
 
 This document is for future AI agents or developers taking over `host_web/`.
 
-Current maintenance baseline: firmware v1.6.16, Host Web v1.0.12 and cache v86.
+Current maintenance baseline: firmware v1.6.23, Host Web v1.0.12 and cache v89.
 Read version fields rather than relying on historical paragraphs below. The
 current private checkout also has a Chinese maintenance entry at repository-root
 MAINTENANCE_START_HERE.md; that internal handoff is not part of the public export.
@@ -15,10 +15,12 @@ Preserve original installation errors. Do not reload on worker updates during
 firmware sessions. Advanced flashing is no longer exposed; its legacy DOM state
 is inert in firmwareInternalState, retained only for shared helper compatibility.
 
-The visible Host Web version is `HOST_WEB_VERSION` in `app.js`, mirrored by
-`#hostVersion` in `index.html`. Update both the displayed version and the
-Service Worker cache revision for each web release, then run the version and
-Pages tests so stale offline assets are not mistaken for the new release.
+The visible Host Web function version is `HOST_WEB_VERSION` in `app.js`,
+mirrored by `#hostVersion` in `index.html`. Web-only updates do not bump that
+function version unless a function-version change is explicitly authorized;
+bump the Service Worker cache revision in `host_web/sw.js` when static assets
+change, then run the version and Pages tests so stale offline assets are not
+mistaken for the new site.
 
 The Write assets tab is intentionally read-only until `custom_assets.bin` has
 been generated. Keep the package gate on the baud selector, device selection,
@@ -193,6 +195,12 @@ Supported entry types:
   - Optional UTF-8 fallback text payload, `1..255` bytes.
   - `index`, `width`, `height`, `frame_count`, and `bytes_per_row` are `0`.
   - Omit this entry when empty. If the user enters a base URL, normalize it to `/firmware/latest.json`.
+- `5`: `daily_saying` (image-clock bottom caption)
+  - Optional UTF-8 text payload, at most 22 Unicode code points (Chinese, English, and punctuation each count as 1) and at most 159 UTF-8 bytes.
+  - `index`, `width`, `height`, `frame_count`, and `bytes_per_row` are `0`.
+  - When present, firmware shows this fixed caption and skips the daily API refresh until a later restore write removes the entry.
+
+Serial writes merge with the on-device WCA1 pack by type: types in the new pack replace existing entries of that type, and types not in the new pack are kept. "Restore API text" stays enabled, generates a pack that omits type 5, and the write drops only type 5 from the device pack. If the device has no valid pack, the generated pack is written as-is. If the device pack cannot be read, the write is cancelled. Clearing the assets partition remains a full wipe. Downloaded BIN files stay the unmerged generated pack. The caption field stays on one line and must not wrap or jump the layout on page load.
 
 The browser app builds the header, entry table, payload, header CRC32, payload CRC32, and per-entry CRC32 in `host_web/app.js`.
 
@@ -225,7 +233,7 @@ exists but only generates the local URL; it never calls the device itself.
 
 All baud-rate selectors currently default to `115200`.
 
-Update the displayed web version in `index.html` on every user-visible development change; do not change the firmware version for web-only updates.
+For web-only updates, do not bump the displayed Studio function version (`HOST_WEB_VERSION` in `app.js` and `#hostVersion` in `index.html`) unless a function-version change is explicitly authorized; bump only the Service Worker cache revision when static assets change. Do not change the firmware version for web-only updates.
 
 ## GitHub Pages Preview
 

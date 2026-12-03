@@ -4,6 +4,14 @@
 
 - Added a selectable fog scene to the aggregate clock preview, using the same static fog rendering as the firmware. Weather remains simulated data.
 
+### 后续已发布的网页更新（功能版本仍为 v1.0.12，缓存现为 v89）
+
+2026-12-01 起已发布到公开仓库和 GitHub Pages，未另开固件 GitHub Release，也未提升网页功能版本。
+
+- 「资源制作」页增加图片时钟底部文字卡片，可写入 WCA1 type 5 自定义文案（最多 22 个字符）。输入框保持单行，不因长文本换行，打开页面时也不会把版面顶跳。「恢复 API 获取」按钮始终可点。
+- 点击「恢复 API 获取」后清空文案，再按与普通资源包相同的流程生成并串口写入；恢复包不含 type 5，写入并重启后恢复每日 API 文字。
+- 串口写入改为按类型与设备上已有资源包合并：新包中的类型覆盖同类型，未出现的类型保留。设备包无法读取时取消写入。「清空资源分区」仍是整区擦除。下载的 BIN 保持未合并的生成包。
+
 # WeatherClock Studio v1.0.11 · 2026-09-29
 
 ### Online Firmware Installation Fix
