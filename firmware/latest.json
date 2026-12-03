@@ -1,7 +1,7 @@
 {
-  "version": "v1.6.22",
-  "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.22/weather_clock_v1.6.22.bin",
-  "sha256": "f4c7abced187d50ed13882f033885a5b6b6e89236f923cecf1484787dcf5f088",
-  "size": 6320720,
-  "notes": "v1.6.22：共 2 项更新。\n1. 设置 → 显示设置新增「预警闪烁」开关，样式与「小智节能」相同，默认开启。该开关只控制…\n2. 在网页上位机「资源制作」页可用独立整宽卡片为图片时钟设置或恢复自定义底部文字。自定义文…\n完整说明见源码仓库同版本 Release。"
+  "version": "v1.6.23",
+  "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.23/weather_clock_v1.6.23.bin",
+  "sha256": "d435ee909e55641d35e64b10ebd8f335fe6b6d1898869d5eef966d4473a8b99f",
+  "size": 6322672,
+  "notes": "v1.6.23：共 1 项更新。\n1. 天气看板底部建议仍为本地内置文案，不是天气接口返回的文字。现已按当天预报的天气描述、气…\n完整说明见源码仓库同版本 Release。"
 }

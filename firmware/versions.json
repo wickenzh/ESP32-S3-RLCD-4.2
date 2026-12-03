@@ -1,6 +1,20 @@
 {
-  "latest": "v1.6.22",
+  "latest": "v1.6.23",
   "items": [
+    {
+      "version": "v1.6.23",
+      "notes": "v1.6.23：共 1 项更新。\n1. 天气看板底部建议仍为本地内置文案，不是天气接口返回的文字。现已按当天预报的天气描述、气…\n完整说明见源码仓库同版本 Release。",
+      "app": {
+        "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.23/weather_clock_v1.6.23.bin",
+        "sha256": "d435ee909e55641d35e64b10ebd8f335fe6b6d1898869d5eef966d4473a8b99f",
+        "size": 6322672
+      },
+      "merged": {
+        "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.23/weather_clock_v1.6.23_merged.bin",
+        "sha256": "84ed9fb6066d76745acb0de6e4bbd40900cd32c60426a8435860efff48397e0b",
+        "size": 16509951
+      }
+    },
     {
       "version": "v1.6.22",
       "notes": "v1.6.22：共 2 项更新。\n1. 设置 → 显示设置新增「预警闪烁」开关，样式与「小智节能」相同，默认开启。该开关只控制…\n2. 在网页上位机「资源制作」页可用独立整宽卡片为图片时钟设置或恢复自定义底部文字。自定义文…\n完整说明见源码仓库同版本 Release。",
@@ -124,20 +138,6 @@
       "merged": {
         "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.14/weather_clock_v1.6.14_merged.bin",
         "sha256": "c371a641dc19c95b3403243c31e0ac2adbda019001567f6b1d955e6a06c12226",
-        "size": 16509951
-      }
-    },
-    {
-      "version": "v1.6.13",
-      "notes": "v1.6.13：共 1 项更新。\n1. 修复零点附近成功校时后短时间内重复进行 NTP 同步的问题，减少不必要的 Wi-Fi…\n完整说明见源码仓库同版本 Release。",
-      "app": {
-        "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.13/weather_clock_v1.6.13.bin",
-        "sha256": "d019bcc6f2f4edb4ddf80de7f73f64f692599f02aa9536728906aee957a966d3",
-        "size": 6311696
-      },
-      "merged": {
-        "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.13/weather_clock_v1.6.13_merged.bin",
-        "sha256": "1afbcc6a9535b8860cbdfb66b84ae4410d346084dba9722650f19766321fa3f0",
         "size": 16509951
       }
     }
