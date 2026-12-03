@@ -1,5 +1,6 @@
 // 验证天气看板日期、温度范围和多预警文本的既有格式规则。
 #include "ui_weather_board_text.h"
+#include "weather_advice.h"
 #include "weather_provider.h"
 
 #include <assert.h>
@@ -110,13 +111,19 @@ int main()
     strcpy(forecast.days[1].text,"晴");
     strcpy(forecast.days[1].temp_max,"26");
     strcpy(forecast.days[1].temp_min,"20");
-    assert(strcmp(weather_board_advice_text(forecast,today),"天气平稳，适合轻装出行。")==0);
+    assert(strcmp(weather_board_advice_text(forecast,today),
+                  weather_advice_detail::kWeatherAdviceCalm[
+                      weather_advice_detail::weather_advice_date_index("2026-07-12", 3)])==0);
     strcpy(forecast.days[1].text,"雷阵雨");
-    assert(strcmp(weather_board_advice_text(forecast,today),"今日预报有雨雪，建议带伞。")==0);
+    assert(strcmp(weather_board_advice_text(forecast,today),
+                  weather_advice_detail::kWeatherAdviceThunder[
+                      weather_advice_detail::weather_advice_date_index("2026-07-12", 3)])==0);
     today.tm_mday=13;
     assert(strcmp(weather_board_advice_text(forecast,today),kWeatherBoardAdvicePlaceholder)==0);
     today.tm_mday=11;
-    assert(strcmp(weather_board_advice_text(forecast,today),"今日预报有雨雪，建议带伞。")==0);
+    assert(strcmp(weather_board_advice_text(forecast,today),
+                  weather_advice_detail::kWeatherAdviceLightRain[
+                      weather_advice_detail::weather_advice_date_index("2026-07-11", 2)])==0);
     today.tm_year=70;
     assert(strcmp(weather_board_advice_text(forecast,today),kWeatherBoardAdvicePlaceholder)==0);
 
