@@ -158,6 +158,8 @@ Do not publish Wi-Fi passwords, QWeather API keys, private API Host configuratio
 
 This project is provided only for personal study, research, evaluation, and other non-commercial purposes.
 
+This project includes interface assets such as notification sounds, fonts, icons, images, and GIFs. Assets with documented licenses remain under those terms. The origin of other bundled assets has not been fully verified and may be subject to additional rights. They are not cleared for redistribution or commercial use merely because this project is open source or limited to non-commercial use. If you redistribute or use them commercially, clear the rights yourself or replace them. Images and GIFs that users write to a device themselves are the responsibility of the person who provides them.
+
 **Commercial use is strictly prohibited.**
 
 Without prior written permission from the project owner, maintainer-owned original work may not be used in commercial products, paid services, bulk sales, resale, for-profit distribution, or any other commercial delivery. Third-party components remain governed by their original licenses. See [`LICENSE`](LICENSE) for the full terms.
