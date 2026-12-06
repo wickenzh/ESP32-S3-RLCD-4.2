@@ -26,6 +26,7 @@ constexpr const char *kWeatherBoardAlertPrefix = "预警 ";
 constexpr const char *kWeatherBoardAlertSeparator = " / ";
 constexpr const char *kWeatherBoardTimePlaceholder = "--:--";
 constexpr const char *kWeatherBoardAirFormat = "AQI %s %s";
+constexpr const char *kWeatherBoardAirCategoryPollutionSuffix = "污染";
 constexpr const char *kWeatherBoardHumidityFormat = "湿度 %s%%";
 constexpr const char *kWeatherBoardWindFormat = "%s %s级";
 constexpr const char *kWeatherBoardSunriseFormat = "日出 %s";
@@ -162,6 +163,32 @@ void format_weather_board_alert_line(const WeatherAlertData &alert,
     }
 }
 
+// 天气看板 AQI 行标签宽 110px，四字「轻度/中度/重度/严重污染」会裁切并挡住湿度列；
+// 展示时去掉「污染」后缀，数字和「优」「良」保持不变。
+void format_weather_board_air_category(const char *category, char *out, size_t out_len)
+{
+    if (!ui_text::output_buffer_available(out, out_len)) {
+        return;
+    }
+    const char *source = text_or_dash(category);
+    const size_t source_len = strlen(source);
+    const size_t suffix_len = strlen(kWeatherBoardAirCategoryPollutionSuffix);
+    if (source_len > suffix_len &&
+        memcmp(source + (source_len - suffix_len),
+               kWeatherBoardAirCategoryPollutionSuffix,
+               suffix_len) == 0) {
+        const size_t keep_len = source_len - suffix_len;
+        if (keep_len >= out_len) {
+            ui_text::copy(out, out_len, kWeatherBoardDash);
+            return;
+        }
+        memcpy(out, source, keep_len);
+        out[keep_len] = '\0';
+        return;
+    }
+    ui_text::copy(out, out_len, source);
+}
+
 void format_weather_board_air_line(const WeatherAirData &air, char *out, size_t out_len)
 {
     if (!air.ready) {
@@ -172,12 +199,14 @@ void format_weather_board_air_line(const WeatherAirData &air, char *out, size_t 
         ui_text::format_or_fallback(out,out_len,"US AQI --","US AQI %s",text_or_dash(air.aqi));
         return;
     }
+    char category[sizeof(WeatherAirData{}.category)] = {};
+    format_weather_board_air_category(air.category, category, sizeof(category));
     ui_text::format_or_fallback(out,
                                 out_len,
                                 kWeatherBoardAirPlaceholder,
                                 kWeatherBoardAirFormat,
                                 text_or_dash(air.aqi),
-                                text_or_dash(air.category));
+                                category);
 }
 
 void format_weather_board_humidity_line(const WeatherData &weather,

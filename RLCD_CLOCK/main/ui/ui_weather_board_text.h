@@ -21,6 +21,7 @@ void format_today_range(const WeatherForecastDay &day, char *out, size_t out_len
 void format_forecast_date_line(const WeatherForecastDay &day, char *out, size_t out_len);
 void format_forecast_temp_range(const WeatherForecastDay &day, char *out, size_t out_len);
 void format_weather_board_alert_line(const WeatherAlertData &alert, char *out, size_t out_len);
+void format_weather_board_air_category(const char *category, char *out, size_t out_len);
 void format_weather_board_air_line(const WeatherAirData &air, char *out, size_t out_len);
 void format_weather_board_humidity_line(const WeatherData &weather,
                                         const WeatherForecastDay *today,
