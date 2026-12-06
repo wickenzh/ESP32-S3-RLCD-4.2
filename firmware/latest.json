@@ -1,7 +1,7 @@
 {
-  "version": "v1.6.23",
-  "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.23/weather_clock_v1.6.23.bin",
-  "sha256": "d435ee909e55641d35e64b10ebd8f335fe6b6d1898869d5eef966d4473a8b99f",
-  "size": 6322672,
-  "notes": "v1.6.23：共 1 项更新。\n1. 天气看板底部建议仍为本地内置文案，不是天气接口返回的文字。现已按当天预报的天气描述、气…\n完整说明见源码仓库同版本 Release。"
+  "version": "v1.6.24",
+  "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.24/weather_clock_v1.6.24.bin",
+  "sha256": "e41adbd190a25ba13b32ca1ba8f93647ac9e03e3d530c61765b6d4337c8fc80a",
+  "size": 6322816,
+  "notes": "v1.6.24：共 1 项更新。\n1. 天气看板空气质量状态文案在展示时去掉「污染」二字：和风四字「轻度/中度/重度/严重污染…\n完整说明见源码仓库同版本 Release。"
 }

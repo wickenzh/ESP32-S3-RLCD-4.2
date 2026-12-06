@@ -1,6 +1,20 @@
 {
-  "latest": "v1.6.23",
+  "latest": "v1.6.24",
   "items": [
+    {
+      "version": "v1.6.24",
+      "notes": "v1.6.24：共 1 项更新。\n1. 天气看板空气质量状态文案在展示时去掉「污染」二字：和风四字「轻度/中度/重度/严重污染…\n完整说明见源码仓库同版本 Release。",
+      "app": {
+        "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.24/weather_clock_v1.6.24.bin",
+        "sha256": "e41adbd190a25ba13b32ca1ba8f93647ac9e03e3d530c61765b6d4337c8fc80a",
+        "size": 6322816
+      },
+      "merged": {
+        "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.24/weather_clock_v1.6.24_merged.bin",
+        "sha256": "00957555b5cef218669c9f82b85e66c10aa468211cc4fb9d3b398410b45197a6",
+        "size": 16509951
+      }
+    },
     {
       "version": "v1.6.23",
       "notes": "v1.6.23：共 1 项更新。\n1. 天气看板底部建议仍为本地内置文案，不是天气接口返回的文字。现已按当天预报的天气描述、气…\n完整说明见源码仓库同版本 Release。",
@@ -124,20 +138,6 @@
       "merged": {
         "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.15/weather_clock_v1.6.15_merged.bin",
         "sha256": "5af1a27ed597a9c91c447a69951b9cf6853962adde59f1fa3828197312637968",
-        "size": 16509951
-      }
-    },
-    {
-      "version": "v1.6.14",
-      "notes": "v1.6.14：共 1 项更新。\n1. 修复和风天气请求传输失败后保留失效 HTTP 客户端状态、导致后续接口可能读取到上一请…\n完整说明见源码仓库同版本 Release。",
-      "app": {
-        "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.14/weather_clock_v1.6.14.bin",
-        "sha256": "89bbaf7cf5c88390479ec0659f76364b3bd09963cb6dd4f9639a6a04de22d5bb",
-        "size": 6311776
-      },
-      "merged": {
-        "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.14/weather_clock_v1.6.14_merged.bin",
-        "sha256": "c371a641dc19c95b3403243c31e0ac2adbda019001567f6b1d955e6a06c12226",
         "size": 16509951
       }
     }
