@@ -6,6 +6,7 @@
 #include "battery_charging_state.h"
 #include "battery_policy.h"
 #include "battery_adc_filter.h"
+#include "battery_soc_estimate.h"
 #include "battery_runtime_state_internal.h"
 #include "network_runtime_events.h"
 #include "scoped_nvs_handle.h"
@@ -57,12 +58,9 @@ bool battery_charge_confirmation_pending()
 }
 static constexpr float kBatteryVoltageDivider = 3.0f;
 static constexpr float kBatteryMillivoltsToVolts = 0.001f;
-static constexpr int kBatteryChargingStopAdcSteps = 2;
-static constexpr float kBatteryEmptyVoltage = 3.00f;
-static constexpr float kBatteryFullVoltage = 4.12f;
-static constexpr float kBatteryVoltageRange = kBatteryFullVoltage - kBatteryEmptyVoltage;
-static constexpr float kBatteryPercentScale = 100.0f;
-static constexpr float kBatteryPercentRoundOffset = 0.5f;
+static constexpr int kBatteryChargingStopAdcSteps = 4;
+static constexpr float kBatteryEmptyVoltage = kBatterySocEmptyVoltage;
+static constexpr float kBatteryFullVoltage = kBatterySocFullVoltage;
 static constexpr float kBatteryValidPreviousVoltageMin = kBatteryEmptyVoltage;
 static constexpr adc_unit_t kBatteryAdcUnit = ADC_UNIT_1;
 static constexpr adc_channel_t kBatteryAdcChannel = ADC_CHANNEL_3;
@@ -100,11 +98,11 @@ struct BatteryReading {
 };
 
 static_assert(kBatteryVoltageDivider > 0.0f, "battery voltage divider must be positive");
+static_assert(kBatteryEmptyVoltage == kBatterySocEmptyVoltage,
+              "battery empty voltage must match SOC table rail");
+static_assert(kBatteryFullVoltage == kBatterySocFullVoltage,
+              "battery full voltage must match SOC table rail");
 static_assert(kBatteryMillivoltsToVolts > 0.0f, "millivolts-to-volts scale must be positive");
-static_assert(kBatteryFullVoltage > kBatteryEmptyVoltage, "battery voltage range must be positive");
-static_assert(kBatteryPercentScale > 0.0f, "battery percent scale must be positive");
-static_assert(kBatteryPercentRoundOffset >= 0.0f && kBatteryPercentRoundOffset < 1.0f,
-              "battery percent rounding offset must stay within one percent step");
 static_assert(kBatteryValidPreviousVoltageMin >= kBatteryEmptyVoltage &&
                   kBatteryValidPreviousVoltageMin < kBatteryFullVoltage,
               "battery previous voltage must stay within plausible battery range");
@@ -132,7 +130,7 @@ static_assert(kBatteryChargingRiseVoltage > kBatteryChargingStopVoltage,
               "charging rise threshold must stay above stop threshold");
 static_assert(kBatteryChargingStopVoltage >=
                   kBatteryVoltageDivider * kBatteryMillivoltsToVolts * kBatteryChargingStopAdcSteps,
-              "charging stop threshold must cover at least two scaled ADC millivolt steps");
+              "charging stop threshold must cover at least four scaled ADC millivolt steps");
 
 static int clamp_battery_percent(int percent)
 {
@@ -335,9 +333,8 @@ static bool init_battery_gauge()
 
 static int battery_percent_from_voltage(float voltage)
 {
-    int percent = (int)(((voltage - kBatteryEmptyVoltage) * kBatteryPercentScale /
-                         kBatteryVoltageRange) + kBatteryPercentRoundOffset);
-    return clamp_battery_percent(percent);
+    // Instant discharge-table mapping used for logs and as the smoothing input seed.
+    return clamp_battery_percent(battery_soc_from_discharge_ocv(voltage));
 }
 
 static int battery_adc_raw_to_mv(int raw)
@@ -384,6 +381,8 @@ static bool read_battery_reading(BatteryReading *reading)
     }
 
     float voltage = battery_voltage_from_adc_mv(adc_mv);
+    // Instant discharge-table SOC for logging only; sample_battery publishes the
+    // charge-aware smoothed display percent.
     int soc = battery_percent_from_voltage(voltage);
     ESP_LOGD(TAG, BATTERY_ADC_SAMPLE_LOG_FORMAT, raw, adc_mv, voltage, soc);
     reading->percent = soc;
@@ -449,6 +448,7 @@ static bool battery_visible_state_changed(const BatteryRuntimeSnapshot &previous
 bool sample_battery()
 {
     static BatteryChargingTracker charging_tracker;
+    static BatteryDisplaySocTracker display_soc_tracker;
     static int consecutive_read_failures = 0;
     static bool full_charge_time_pending = false;
     static bool full_charge_session_recorded = false;
@@ -474,6 +474,9 @@ bool sample_battery()
             previous_state,
             charging_tracker,
             now_tick);
+        reading.percent = battery_display_soc_update(&display_soc_tracker,
+                                                    reading.voltage,
+                                                    next_state.charging);
         apply_battery_reading(reading, next_state, &next);
         s_charge_confirmation_pending.store(
             !next_state.charging && charging_tracker.rise_samples > 0,
@@ -555,6 +558,7 @@ bool sample_battery()
                          consecutive_read_failures);
             }
             reset_battery_state_after_sample_failure(charging_tracker, &next);
+            reset_battery_display_soc_tracker(&display_soc_tracker);
             full_charge_time_pending = false;
             consecutive_read_failures = 0;
         }

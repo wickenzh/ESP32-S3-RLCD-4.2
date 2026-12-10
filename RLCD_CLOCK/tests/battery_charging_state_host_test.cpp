@@ -10,7 +10,7 @@ namespace {
 static_assert(kLowBatteryEnterPercent == 10);
 static_assert(kLowBatteryExitPercent == 13);
 static_assert(kBatteryChargingRiseVoltage == 0.035f);
-static_assert(kBatteryChargingStopVoltage == 0.006f);
+static_assert(kBatteryChargingStopVoltage == 0.012f);
 static_assert(kBatteryChargingRiseSamples == 3);
 static_assert(kBatteryChargingStopSamples == 5);
 static_assert(kBatteryChargingAnimationStopPercent == 96);
@@ -44,7 +44,7 @@ static_assert(!battery_read_failure_within_grace(
 constexpr BatteryChargingPolicy kPolicy = {
     3.0f,
     0.035f,
-    0.006f,
+    0.012f,
     1,
     5,
     96,
@@ -188,14 +188,14 @@ int main()
                                          &tracker,
                                          &state));
     for (int i = 0; i < 4; ++i) {
-        assert(update_battery_charging_state(input(3.84f, 3.833f, 50, 101 + i),
+        assert(update_battery_charging_state(input(3.84f, 3.827f, 50, 101 + i),
                                              kPolicy,
                                              &tracker,
                                              &state));
         assert(state.charging);
     }
     assert(tracker.stop_samples == 4);
-    assert(update_battery_charging_state(input(3.84f, 3.833f, 50, 105),
+    assert(update_battery_charging_state(input(3.84f, 3.827f, 50, 105),
                                          kPolicy,
                                          &tracker,
                                          &state));

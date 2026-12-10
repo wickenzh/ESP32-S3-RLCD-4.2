@@ -4,7 +4,7 @@
 inline constexpr int kLowBatteryEnterPercent = 10;
 inline constexpr int kLowBatteryExitPercent = 13;
 inline constexpr float kBatteryChargingRiseVoltage = 0.035f;
-inline constexpr float kBatteryChargingStopVoltage = 0.006f;
+inline constexpr float kBatteryChargingStopVoltage = 0.012f;
 inline constexpr int kBatteryChargingRiseSamples = 3;
 inline constexpr int kBatteryChargingConfirmMs = 2000;
 inline constexpr int kBatteryChargingConfirmTimeoutMs = 5000;
