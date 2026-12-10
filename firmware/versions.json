@@ -1,6 +1,20 @@
 {
-  "latest": "v1.6.24",
+  "latest": "v1.6.25",
   "items": [
+    {
+      "version": "v1.6.25",
+      "notes": "v1.6.25：共 3 项更新。\n1. 电量百分比改为放电开路电压分段查表估算，并在充电时扣除约 0.10V 抬压后再查表，减…\n2. 对电压做 EMA 平滑，显示按充放电方向限速步进，减少电量跳变；退出充电判定阈值略放宽。\n3. 关于本机页仍显示原始 ADC 估算电压；本次不含板级 NVS 校准。\n完整说明见源码仓库同版本 Release。",
+      "app": {
+        "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.25/weather_clock_v1.6.25.bin",
+        "sha256": "75abf9f7f8aede9a0028a3cb51657593e6799c354c0c0309105d56cd256e217f",
+        "size": 6323376
+      },
+      "merged": {
+        "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.25/weather_clock_v1.6.25_merged.bin",
+        "sha256": "d8e7ca27c2827a25e2bbca0557b97bd13599fb6433f3da63037ea9b267a87d81",
+        "size": 16509951
+      }
+    },
     {
       "version": "v1.6.24",
       "notes": "v1.6.24：共 1 项更新。\n1. 天气看板空气质量状态文案在展示时去掉「污染」二字：和风四字「轻度/中度/重度/严重污染…\n完整说明见源码仓库同版本 Release。",
@@ -124,20 +138,6 @@
       "merged": {
         "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.16/weather_clock_v1.6.16_merged.bin",
         "sha256": "745900bbfe7dd7036b8f8d47b5b7fec6b94e43acc1b7f1a1a8af7356675c7e7e",
-        "size": 16509951
-      }
-    },
-    {
-      "version": "v1.6.15",
-      "notes": "v1.6.15：共 1 项更新。\n1. 聚合时钟新增雾天视觉，使用错落的横向雾带与点阵过渡。\n完整说明见源码仓库同版本 Release。",
-      "app": {
-        "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.15/weather_clock_v1.6.15.bin",
-        "sha256": "da57f99486317667e9e8f1df32eb20b599f251dcfde73fb6b39ed8f03d6c9b6e",
-        "size": 6316144
-      },
-      "merged": {
-        "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.15/weather_clock_v1.6.15_merged.bin",
-        "sha256": "5af1a27ed597a9c91c447a69951b9cf6853962adde59f1fa3828197312637968",
         "size": 16509951
       }
     }
