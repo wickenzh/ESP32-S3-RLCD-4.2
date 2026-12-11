@@ -9,11 +9,22 @@ bool previous_voltage_valid(float voltage, const BatteryChargingPolicy &policy)
     return voltage >= policy.valid_previous_voltage_min;
 }
 
+float effective_stop_drop(float voltage, const BatteryChargingPolicy &policy)
+{
+    if (policy.stop_hold_voltage > 0.0f &&
+        policy.stop_hold_drop > policy.stop_voltage &&
+        voltage >= policy.stop_hold_voltage) {
+        return policy.stop_hold_drop;
+    }
+    return policy.stop_voltage;
+}
+
 bool voltage_dropped_from_peak(float voltage,
                                float peak_voltage,
                                const BatteryChargingPolicy &policy)
 {
-    return peak_voltage > 0.0f && voltage <= peak_voltage - policy.stop_voltage;
+    const float required = effective_stop_drop(voltage, policy);
+    return peak_voltage > 0.0f && voltage <= peak_voltage - required;
 }
 
 bool charging_should_stop(float voltage,

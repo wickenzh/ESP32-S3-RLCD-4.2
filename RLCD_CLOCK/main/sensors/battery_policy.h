@@ -4,11 +4,16 @@
 inline constexpr int kLowBatteryEnterPercent = 10;
 inline constexpr int kLowBatteryExitPercent = 13;
 inline constexpr float kBatteryChargingRiseVoltage = 0.035f;
-inline constexpr float kBatteryChargingStopVoltage = 0.012f;
+// Stop delta must stay above ~4 scaled ADC steps (0.012V) and below rise.
+// 25mV resists brief Wi-Fi/load dips that previously cleared charging mid-session.
+inline constexpr float kBatteryChargingStopVoltage = 0.025f;
 inline constexpr int kBatteryChargingRiseSamples = 3;
 inline constexpr int kBatteryChargingConfirmMs = 2000;
 inline constexpr int kBatteryChargingConfirmTimeoutMs = 5000;
-inline constexpr int kBatteryChargingStopSamples = 5;
+inline constexpr int kBatteryChargingStopSamples = 8;
+// Near the top of charge, keep charging latched unless the drop looks like unplug.
+inline constexpr float kBatteryChargingStopHoldVoltage = 4.00f;
+inline constexpr float kBatteryChargingStopHoldDrop = 0.050f;
 inline constexpr int kBatteryChargingAnimationStopPercent = 96;
 inline constexpr int kBatteryChargingAnimationIdleMs = 10 * 60 * 1000;
 inline constexpr int kBatteryChargingSampleMs = 1000;
@@ -66,6 +71,10 @@ static_assert(kBatteryChargingConfirmMs >= 2 * kBatteryChargingSampleMs &&
               "charging confirmation must span fast samples and remain bounded");
 static_assert(kBatteryChargingStopSamples > 0,
               "charging clear must require a confirming sample");
+static_assert(kBatteryChargingStopHoldVoltage > 0.0f,
+              "charging stop hold floor must be positive");
+static_assert(kBatteryChargingStopHoldDrop > kBatteryChargingStopVoltage,
+              "high-voltage unplug drop must exceed the normal stop delta");
 static_assert(kBatteryChargingAnimationStopPercent > kLowBatteryExitPercent &&
                   kBatteryChargingAnimationStopPercent <= 100,
               "charging animation stop threshold must be a valid percentage");

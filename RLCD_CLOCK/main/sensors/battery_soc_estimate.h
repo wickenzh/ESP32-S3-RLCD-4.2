@@ -1,7 +1,8 @@
-// 提供电池SOC估算辅助：分段OCV查表、充电电压偏移和显示平滑。
-// Pure battery SOC estimate helpers: OCV tables, charge offset, and display smoothing.
-// The OCV points are a generic single-cell Li-ion curve for light-load display, not a
-// per-board calibration. Do not persist board offsets in NVS from this module.
+// 提供电池SOC估算辅助：分段OCV查表、充电电压偏移、显示平滑和大差距追赶。
+// Pure battery SOC estimate helpers: OCV tables, charge offset, display smoothing,
+// and large-gap catch-up when charging was falsely cleared. The OCV points are a
+// generic single-cell Li-ion curve for light-load display, not a per-board
+// calibration. Do not persist board offsets in NVS from this module.
 #pragma once
 
 #include <stddef.h>
@@ -20,6 +21,11 @@ inline constexpr float kBatteryVoltageEmaAlpha = 0.40f;
 // Cap how far the published percent may move in one successful sample.
 inline constexpr int kBatteryDisplayMaxStepDown = 3;
 inline constexpr int kBatteryDisplayMaxStepUpWhileCharging = 2;
+// When charging was cleared but OCV is far above the frozen display, allow a
+// rate-limited climb so the icon recovers without reboot (Z's 15% @ 4.04V case).
+inline constexpr int kBatteryDisplayCatchUpGapPercent = 10;
+inline constexpr int kBatteryDisplayCatchUpSamplesRequired = 2;
+inline constexpr int kBatteryDisplayMaxStepUpCatchUp = 2;
 // Ignore upward noise while discharging (and downward noise while charging)
 // unless the gap exceeds this deadband, in which case rate-limited correction applies.
 inline constexpr int kBatteryDisplayNoiseDeadbandPercent = 1;
@@ -50,6 +56,7 @@ struct BatteryDisplaySocTracker {
     float ema_voltage = 0.0f;
     bool ema_valid = false;
     int displayed_percent = -1;
+    int catch_up_samples = 0;
 };
 
 constexpr int battery_soc_clamp_percent(int percent)
@@ -162,7 +169,8 @@ inline int battery_display_soc_step_toward(int current, int target, int max_step
 }
 
 // Publish a display percent from the latest voltage sample.
-// Discharge: never jump up; downward moves are rate-limited.
+// Discharge: reject small upward noise; allow rate-limited catch-up when the
+// instant OCV estimate is far above the frozen display (false charge-clear).
 // Charge: prefer non-decreasing display; upward moves rate-limited; small dips
 // inside the deadband are ignored so charge-voltage noise does not flicker.
 inline int battery_display_soc_update(BatteryDisplaySocTracker *tracker,
@@ -172,7 +180,12 @@ inline int battery_display_soc_update(BatteryDisplaySocTracker *tracker,
                                       int max_step_down = kBatteryDisplayMaxStepDown,
                                       int max_step_up_charging =
                                           kBatteryDisplayMaxStepUpWhileCharging,
-                                      int deadband = kBatteryDisplayNoiseDeadbandPercent)
+                                      int deadband = kBatteryDisplayNoiseDeadbandPercent,
+                                      int catch_up_gap = kBatteryDisplayCatchUpGapPercent,
+                                      int catch_up_samples_required =
+                                          kBatteryDisplayCatchUpSamplesRequired,
+                                      int max_step_up_catch_up =
+                                          kBatteryDisplayMaxStepUpCatchUp)
 {
     if (!tracker) {
         return battery_soc_instant_from_voltage(sample_voltage, charging);
@@ -182,13 +195,46 @@ inline int battery_display_soc_update(BatteryDisplaySocTracker *tracker,
     const int instant = battery_soc_instant_from_voltage(smoothed, charging);
     if (tracker->displayed_percent < 0) {
         tracker->displayed_percent = instant;
+        tracker->catch_up_samples = 0;
         return tracker->displayed_percent;
     }
 
     int current = tracker->displayed_percent;
     if (!charging) {
-        if (instant >= current) {
-            // Reject upward noise while discharging.
+        if (instant > current) {
+            const int gap = instant - current;
+            // Within noise deadband: treat as settled, do not climb.
+            if (gap <= deadband) {
+                tracker->catch_up_samples = 0;
+                tracker->displayed_percent = current;
+                return current;
+            }
+            if (catch_up_samples_required < 1) {
+                catch_up_samples_required = 1;
+            }
+            // Arm catch-up only on a large sustained gap so ordinary
+            // discharge noise cannot raise the icon.
+            if (tracker->catch_up_samples < catch_up_samples_required) {
+                if (gap < catch_up_gap) {
+                    tracker->catch_up_samples = 0;
+                    tracker->displayed_percent = current;
+                    return current;
+                }
+                ++tracker->catch_up_samples;
+                if (tracker->catch_up_samples < catch_up_samples_required) {
+                    tracker->displayed_percent = current;
+                    return current;
+                }
+            }
+            // Once armed, keep rate-limited climbing while above deadband
+            // even if the remaining gap briefly falls below catch_up_gap
+            // (EMA lags the terminal voltage during a long catch-up).
+            tracker->displayed_percent =
+                battery_display_soc_step_toward(current, instant, max_step_up_catch_up);
+            return tracker->displayed_percent;
+        }
+        tracker->catch_up_samples = 0;
+        if (instant == current) {
             tracker->displayed_percent = current;
             return current;
         }
@@ -197,6 +243,7 @@ inline int battery_display_soc_update(BatteryDisplaySocTracker *tracker,
         return tracker->displayed_percent;
     }
 
+    tracker->catch_up_samples = 0;
     if (instant + deadband < current) {
         tracker->displayed_percent =
             battery_display_soc_step_toward(current, instant, max_step_down);

@@ -10,9 +10,11 @@ namespace {
 static_assert(kLowBatteryEnterPercent == 10);
 static_assert(kLowBatteryExitPercent == 13);
 static_assert(kBatteryChargingRiseVoltage == 0.035f);
-static_assert(kBatteryChargingStopVoltage == 0.012f);
+static_assert(kBatteryChargingStopVoltage == 0.025f);
 static_assert(kBatteryChargingRiseSamples == 3);
-static_assert(kBatteryChargingStopSamples == 5);
+static_assert(kBatteryChargingStopSamples == 8);
+static_assert(kBatteryChargingStopHoldVoltage == 4.00f);
+static_assert(kBatteryChargingStopHoldDrop == 0.050f);
 static_assert(kBatteryChargingAnimationStopPercent == 96);
 static_assert(kBatteryChargingAnimationIdleMs == 10 * 60 * 1000);
 static_assert(kBatteryChargingSampleMs == 1000);
@@ -44,12 +46,16 @@ static_assert(!battery_read_failure_within_grace(
 constexpr BatteryChargingPolicy kPolicy = {
     3.0f,
     0.035f,
-    0.012f,
+    0.025f,
     1,
-    5,
+    8,
     96,
     600,
     60,
+    0,
+    0,
+    4.00f,
+    0.050f,
 };
 
 BatteryChargingInput input(float previous,
@@ -181,21 +187,39 @@ int main()
                                          &state));
     assert(state.charging && state.animation_complete);
 
+    // Brief 15mV load dips must not clear charging (old 12mV/5-sample path).
     tracker = {};
     state = {};
     assert(update_battery_charging_state(input(3.80f, 3.84f, 50, 100),
                                          kPolicy,
                                          &tracker,
                                          &state));
-    for (int i = 0; i < 4; ++i) {
-        assert(update_battery_charging_state(input(3.84f, 3.827f, 50, 101 + i),
+    assert(state.charging);
+    for (int i = 0; i < 12; ++i) {
+        assert(update_battery_charging_state(input(3.84f, 3.825f, 50, 101 + i),
                                              kPolicy,
                                              &tracker,
                                              &state));
         assert(state.charging);
     }
-    assert(tracker.stop_samples == 4);
-    assert(update_battery_charging_state(input(3.84f, 3.827f, 50, 105),
+    assert(tracker.stop_samples == 0);
+
+    // Sustained unplug-sized drop below the hold floor clears after stop samples.
+    tracker = {};
+    state = {};
+    assert(update_battery_charging_state(input(3.80f, 3.84f, 50, 100),
+                                         kPolicy,
+                                         &tracker,
+                                         &state));
+    for (int i = 0; i < 7; ++i) {
+        assert(update_battery_charging_state(input(3.84f, 3.80f, 50, 101 + i),
+                                             kPolicy,
+                                             &tracker,
+                                             &state));
+        assert(state.charging);
+    }
+    assert(tracker.stop_samples == 7);
+    assert(update_battery_charging_state(input(3.84f, 3.80f, 50, 108),
                                          kPolicy,
                                          &tracker,
                                          &state));
@@ -204,5 +228,35 @@ int main()
     assert(tracker.peak_voltage == 0.0f && !tracker.peak_tick_set);
     assert(!tracker.session_start_tick_set);
     assert(!tracker.session_started_below_full_threshold);
+
+    // Above the hold floor, a 30mV dip must not clear; 50mV+ unplug still does.
+    tracker = {};
+    state = {};
+    assert(update_battery_charging_state(input(4.05f, 4.10f, 96, 100),
+                                         kPolicy,
+                                         &tracker,
+                                         &state));
+    assert(state.charging && tracker.peak_voltage == 4.10f);
+    for (int i = 0; i < 10; ++i) {
+        assert(update_battery_charging_state(input(4.10f, 4.07f, 96, 101 + i),
+                                             kPolicy,
+                                             &tracker,
+                                             &state));
+        assert(state.charging);
+    }
+    assert(tracker.stop_samples == 0);
+    for (int i = 0; i < 7; ++i) {
+        assert(update_battery_charging_state(input(4.10f, 4.04f, 96, 200 + i),
+                                             kPolicy,
+                                             &tracker,
+                                             &state));
+        assert(state.charging);
+    }
+    assert(tracker.stop_samples == 7);
+    assert(update_battery_charging_state(input(4.10f, 4.04f, 96, 207),
+                                         kPolicy,
+                                         &tracker,
+                                         &state));
+    assert(!state.charging);
     return 0;
 }

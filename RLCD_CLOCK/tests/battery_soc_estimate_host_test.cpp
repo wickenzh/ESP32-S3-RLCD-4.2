@@ -1,4 +1,6 @@
-// Verify OCV table mapping, charge offset, EMA seeding, and display monotonic rules.
+// 验证OCV查表、充电偏移、显示平滑和大差距追赶恢复。
+// Verify OCV table mapping, charge offset, EMA seeding, display monotonic rules,
+// and large-gap catch-up after a false charging clear.
 #include "battery_soc_estimate.h"
 
 #include <assert.h>
@@ -21,6 +23,10 @@ int main()
     static_assert(kBatteryChargeVoltageOffset > 0.0f, "charge offset");
     static_assert(kBatteryDisplayMaxStepDown > 0, "down step");
     static_assert(kBatteryDisplayMaxStepUpWhileCharging > 0, "up step");
+    static_assert(kBatteryDisplayCatchUpGapPercent > kBatteryDisplayNoiseDeadbandPercent,
+                  "catch-up gap must exceed noise deadband");
+    static_assert(kBatteryDisplayCatchUpSamplesRequired >= 1, "catch-up samples");
+    static_assert(kBatteryDisplayMaxStepUpCatchUp > 0, "catch-up step");
 
     assert(battery_soc_from_discharge_ocv(2.90f) == 0);
     assert(battery_soc_from_discharge_ocv(3.00f) == 0);
@@ -29,13 +35,11 @@ int main()
     assert(battery_soc_from_discharge_ocv(3.70f) == 50);
     assert(battery_soc_from_discharge_ocv(3.65f) == 40);
 
-    // Piecewise lerp between 3.80/70 and 3.90/85; 3.85 is the segment midpoint.
     {
         const int mid = battery_soc_from_discharge_ocv(3.85f);
         assert(mid == 77 || mid == 78);
     }
 
-    // Charge path uses offset, so the same terminal voltage maps lower.
     const int rest = battery_soc_instant_from_voltage(3.90f, false);
     const int charge = battery_soc_instant_from_voltage(3.90f, true);
     assert(rest == 85);
@@ -47,15 +51,19 @@ int main()
     assert(shown == 50);
     assert(near(tracker.ema_voltage, 3.70f));
 
-    // Discharge: upward noise must not raise the icon.
-    shown = battery_display_soc_update(&tracker, 3.85f, false);
+    // Discharge: small upward noise must not raise the icon.
+    shown = battery_display_soc_update(&tracker, 3.72f, false);
+    assert(shown == 50);
+    assert(tracker.catch_up_samples == 0);
+
+    // Discharge: gap below catch-up threshold still rejects upward drift.
+    shown = battery_display_soc_update(&tracker, 3.75f, false);
     assert(shown == 50);
 
     // Discharge: large drop is rate-limited.
     shown = battery_display_soc_update(&tracker, 3.30f, false);
     assert(shown == 50 - kBatteryDisplayMaxStepDown);
 
-    // Continue stepping down toward the lower estimate.
     for (int i = 0; i < 20 && tracker.displayed_percent > 5; ++i) {
         shown = battery_display_soc_update(&tracker, 3.30f, false);
     }
@@ -63,16 +71,12 @@ int main()
 
     reset_battery_display_soc_tracker(&tracker);
     shown = battery_display_soc_update(&tracker, 3.60f, true);
-    // 3.60 charging → lookup 3.50 → 15
     assert(shown == 15);
 
-    // Charging: allow limited upward steps.
     shown = battery_display_soc_update(&tracker, 3.95f, true);
     assert(shown == 15 + kBatteryDisplayMaxStepUpWhileCharging);
 
-    // Charging: tiny downward noise inside deadband is ignored.
     const int before_dip = shown;
-    // Feed the same high voltage a few times so EMA catches up, then a tiny dip.
     for (int i = 0; i < 8; ++i) {
         shown = battery_display_soc_update(&tracker, 3.95f, true);
     }
@@ -81,8 +85,49 @@ int main()
     assert(shown >= stable - kBatteryDisplayNoiseDeadbandPercent);
     assert(shown >= before_dip);
 
-    // nullptr tracker still returns an instant estimate.
     assert(battery_display_soc_update(nullptr, 4.12f, false) == 100);
+
+    // Z stuck-low: display frozen in the mid-teens after a false charge clear,
+    // while terminal voltage later sits at 4.04V. Catch-up must recover without
+    // reboot; small noise must not climb beforehand.
+    reset_battery_display_soc_tracker(&tracker);
+    shown = battery_display_soc_update(&tracker, 3.40f, false);
+    assert(shown >= 5 && shown <= 15);
+
+    for (int i = 0; i < 8; ++i) {
+        shown = battery_display_soc_update(&tracker, 3.62f, true);
+    }
+    assert(shown >= 13 && shown <= 25);
+
+    // Settle EMA near the frozen display while !charging so the icon stays put.
+    for (int i = 0; i < 20; ++i) {
+        shown = battery_display_soc_update(&tracker, 3.52f, false);
+    }
+    const int stuck = shown;
+    assert(stuck <= 25);
+    assert(tracker.catch_up_samples == 0);
+
+    // One sample with a modest upward gap (< catch-up threshold) stays frozen.
+    shown = battery_display_soc_update(&tracker, 3.58f, false);
+    assert(shown == stuck);
+
+    // First large-gap sample only arms catch-up.
+    shown = battery_display_soc_update(&tracker, 4.04f, false);
+    assert(shown == stuck);
+    assert(tracker.catch_up_samples == 1);
+
+    const int ocv_404 = battery_soc_from_discharge_ocv(4.04f);
+    assert(ocv_404 >= 95);
+    for (int i = 0; i < 80; ++i) {
+        shown = battery_display_soc_update(&tracker, 4.04f, false);
+    }
+    assert(shown >= ocv_404 - 3);
+    assert(shown >= 90);
+    assert(shown > stuck);
+
+    const int recovered = shown;
+    shown = battery_display_soc_update(&tracker, 4.05f, false);
+    assert(shown == recovered);
 
     printf("battery_soc_estimate_host_test: ok\n");
     return 0;

@@ -32,6 +32,10 @@ struct BatteryChargingPolicy {
     uint32_t full_charge_min_ticks = 0;
     uint32_t confirmation_min_ticks = 0;
     uint32_t confirmation_timeout_ticks = 0;
+    // When terminal voltage stays at/above this floor, require stop_hold_drop
+    // from the session peak before counting a stop sample (unplug-sized).
+    float stop_hold_voltage = 0.0f;
+    float stop_hold_drop = 0.0f;
 };
 
 struct BatteryChargingInput {

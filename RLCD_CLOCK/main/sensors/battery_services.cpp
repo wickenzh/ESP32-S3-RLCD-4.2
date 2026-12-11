@@ -90,6 +90,8 @@ static constexpr BatteryChargingPolicy kBatteryChargingPolicy = {
     kBatteryChargeHistoryMinSessionTicks,
     pdMS_TO_TICKS(kBatteryChargingConfirmMs),
     pdMS_TO_TICKS(kBatteryChargingConfirmTimeoutMs),
+    kBatteryChargingStopHoldVoltage,
+    kBatteryChargingStopHoldDrop,
 };
 
 struct BatteryReading {
