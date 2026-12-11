@@ -1,7 +1,7 @@
 {
-  "version": "v1.6.25",
-  "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.25/weather_clock_v1.6.25.bin",
-  "sha256": "75abf9f7f8aede9a0028a3cb51657593e6799c354c0c0309105d56cd256e217f",
-  "size": 6323376,
-  "notes": "v1.6.25：共 3 项更新。\n1. 电量百分比改为放电开路电压分段查表估算，并在充电时扣除约 0.10V 抬压后再查表，减…\n2. 对电压做 EMA 平滑，显示按充放电方向限速步进，减少电量跳变；退出充电判定阈值略放宽。\n3. 关于本机页仍显示原始 ADC 估算电压；本次不含板级 NVS 校准。\n完整说明见源码仓库同版本 Release。"
+  "version": "v1.6.26",
+  "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.26/weather_clock_v1.6.26.bin",
+  "sha256": "10f7adf7a61828cf8e3b9cc0ad20975fd1ddb691ea710b9168ad81a11a518322",
+  "size": 6323616,
+  "notes": "v1.6.26：共 2 项更新。\n1. 修复未判定为充电时，电压已明显升高但显示电量仍卡住偏低的问题：差距达到约 10% 且连…\n2. 收紧充电结束判定：提高电压回落门槛与确认次数，高电压区间要求相对最高点有更大回落，减少…\n完整说明见源码仓库同版本 Release。"
 }
