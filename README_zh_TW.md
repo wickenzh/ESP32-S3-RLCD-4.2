@@ -45,7 +45,7 @@ ESP-IDF動態電源管理讓CPU依負載在40–240MHz之間調整，FreeRTOS Ti
 
 ## 硬體、工具鏈與目錄
 
-- [微雪官方產品](https://www.waveshare.com/product/esp32-s3-rlcd-4.2.htm) · [官方文件](https://docs.waveshare.com/ESP32-S3-RLCD-4.2)
+- [微雪官方產品](https://www.waveshare.com/product/esp32-s3-rlcd-4.2.htm) · [官方文件](https://docs.waveshare.com/ESP32-S3-RLCD-4.2) · ESP32-S3-RLCD-4.2B
 - ESP32-S3-WROOM-1-N16R8，16MB Flash、8MB PSRAM，400×300 RLCD。
 - ESP-IDF v5.5.3；LVGL v8.4.0。
 - `RLCD_CLOCK/`包含韌體工程、字型、元件與建置所需檔案；從該目錄執行`idf.py build`。

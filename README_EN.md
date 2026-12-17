@@ -106,7 +106,7 @@ The standalone [Power Demo](docs/Power%20Demo/README.md) under `docs/Power Demo/
 
 ## Hardware and Software
 
-- Board: [Waveshare ESP32-S3-RLCD-4.2](https://www.waveshare.com/product/esp32-s3-rlcd-4.2.htm).
+- Board: [Waveshare ESP32-S3-RLCD-4.2](https://www.waveshare.com/product/esp32-s3-rlcd-4.2.htm), ESP32-S3-RLCD-4.2B.
 - MCU module: ESP32-S3-WROOM-1-N16R8 with 16MB Flash and 8MB PSRAM.
 - Display: 4.2-inch 400 × 300 RLCD.
 - Local devices: RTC, temperature/humidity sensor, battery ADC, and physical buttons.
