@@ -106,7 +106,7 @@
 
 ## 硬件与软件
 
-- 开发板：[Waveshare ESP32-S3-RLCD-4.2](https://www.waveshare.com/product/esp32-s3-rlcd-4.2.htm)、ESP32-S3-RLCD-4.2B。
+- 开发板：[Waveshare ESP32-S3-RLCD-4.2](https://www.waveshare.com/product/esp32-s3-rlcd-4.2.htm)、[ESP32-S3-RLCD-4.2B](https://www.waveshare.com/esp32-s3-rlcd-4.2b.htm)。
 - 主控：ESP32-S3-WROOM-1-N16R8，16MB Flash、8MB PSRAM。
 - 显示：4.2 英寸 400 × 300 RLCD。
 - 本地设备：RTC、温湿度传感器、电池 ADC 和实体按键。

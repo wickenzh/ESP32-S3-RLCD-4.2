@@ -45,7 +45,7 @@ ESP-IDFの動的電源管理でCPUを負荷に応じて40–240MHzに調整し�
 
 ## ハードウェアとソース
 
-- [Waveshare製品ページ](https://www.waveshare.com/product/esp32-s3-rlcd-4.2.htm) · [公式ドキュメント](https://docs.waveshare.com/ESP32-S3-RLCD-4.2) · ESP32-S3-RLCD-4.2B
+- [Waveshare製品ページ](https://www.waveshare.com/product/esp32-s3-rlcd-4.2.htm) · [公式ドキュメント](https://docs.waveshare.com/ESP32-S3-RLCD-4.2) · [ESP32-S3-RLCD-4.2B](https://www.waveshare.com/esp32-s3-rlcd-4.2b.htm)
 - ESP32-S3-WROOM-1-N16R8、16MB Flash、8MB PSRAM、400×300 RLCD。
 - ESP-IDF v5.5.3、LVGL v8.4.0。
 - `RLCD_CLOCK/`にファームウェア、フォント、コンポーネントを収録。このディレクトリで`idf.py build`を実行します。
