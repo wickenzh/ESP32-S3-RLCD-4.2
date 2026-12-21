@@ -295,7 +295,7 @@ void build_web_settings_page(const WebDemoState &state, const char *version)
     int count=state.count();
     bool grid=state.primary>=2||state.scene==WebDemoState::Pages||state.scene==WebDemoState::Order;
     if(state.scene==WebDemoState::Pages) {
-        for(int i=0;i<8;++i) std::snprintf(items[i],96,"%s %s",pages[i],state.enabled&(1<<i)?"开":"关");
+        for(int i=0;i<8;++i) std::snprintf(items[i],96,"%s",pages[i]);
     } else if(state.scene==WebDemoState::Order) {
         for(int i=0;i<count;++i) std::snprintf(items[i],96,"%d %s",i+1,pages[state.ordered_page(i)]);
     } else if(state.primary==0) {
@@ -304,16 +304,17 @@ void build_web_settings_page(const WebDemoState &state, const char *version)
     } else if(state.primary==1) {
         std::snprintf(items[0],96,"音量 %d%%",state.volume);
         std::snprintf(items[1],96,"声音选择 %d",state.sound+1);
-        std::snprintf(items[2],96,"整点提醒 %s",state.hourly?"开":"关");
-        std::snprintf(items[3],96,"全天提醒 %s",state.all_day?"开":"关");
+        std::snprintf(items[2],96,"整点提醒 7:00 - 22:00");
+        std::snprintf(items[3],96,"全天提醒 0:00 - 24:00");
     } else if(state.primary==2) {
         std::snprintf(items[0],96,"页面开关");std::snprintf(items[1],96,"页面顺序");
-        std::snprintf(items[2],96,"小智节能 %s",state.auto_return?"开":"关");
-        std::snprintf(items[3],96,"闹钟 %s",state.alarm?"07:30":"关");
-        std::snprintf(items[4],96,"图片切换 24h");
+        std::snprintf(items[2],96,"小智节能");
+        std::snprintf(items[3],96,"闹钟 %s",state.alarm?"07:30":"--:--");
+        std::snprintf(items[kDisplaySettingsAlertFlashItem],96,"预警闪烁");
+        std::snprintf(items[kDisplaySettingsGalleryRotationItem],96,"图片切换 24h");
     } else {
         std::snprintf(items[0],96,"离线模式 %s",state.offline?"开":"关");
-        std::snprintf(items[1],96,"网络检测");std::snprintf(items[2],96,"恢复出厂设置");
+        std::snprintf(items[1],96,"网络检测");std::snprintf(items[2],96,"%s",state.confirming && state.selection==2 ? "确认恢复" : "恢复出厂设置");
         std::snprintf(items[3],96,"关于本机");std::snprintf(items[4],96,"检查更新");
     }
     for(int i=0;i<count;++i) {
@@ -322,9 +323,22 @@ void build_web_settings_page(const WebDemoState &state, const char *version)
             make_settings_item(screen,settings_layout::kSettingsSecondaryX,settings_layout::kSettingsSystemLongItemY,settings_layout::kSettingsSecondaryW,30,items[i],selected);
         } else if(grid) {
             auto cell=settings_layout::settings_grid_cell(i);
-            make_settings_grid_item(screen,cell.x,cell.y,items[i],selected);
+            const bool display = state.scene==WebDemoState::Settings && state.primary==kSettingsPrimaryDisplay;
+            const bool alarm = display && i==kDisplaySettingsAlarmItem;
+            make_settings_grid_item(screen,cell.x,cell.y,items[i],selected,nullptr,alarm);
+            const bool pages_mode = state.scene==WebDemoState::Pages;
+            if (pages_mode || alarm || (display && (i==kDisplaySettingsXiaozhiAutoReturnItem || i==kDisplaySettingsAlertFlashItem))) {
+                const bool on = pages_mode ? (state.enabled & (1<<i)) != 0 :
+                    alarm ? state.alarm : i==kDisplaySettingsAlertFlashItem ? state.alert_flash : state.auto_return;
+                make_settings_switch_dot(screen,cell.x+settings_layout::kSettingsGridSwitchDotXOffset,
+                                         cell.y+settings_layout::kSettingsGridSwitchDotYOffset,on,selected);
+            }
         } else {
             make_settings_item(screen,settings_layout::kSettingsSecondaryX,settings_layout::kSettingsListRowY[i],settings_layout::kSettingsSecondaryW,30,items[i],selected);
+            if (state.primary==kSettingsPrimarySound && i>=kSoundSettingsHourlyItem)
+                make_settings_switch_dot(screen,settings_layout::kSettingsSwitchDotX,
+                    settings_layout::kSettingsListRowY[i]+settings_layout::kSettingsSwitchDotYOffset,
+                    i==kSoundSettingsHourlyItem ? state.hourly : state.all_day,selected);
         }
     }
     if(state.primary==3) {
@@ -333,6 +347,6 @@ void build_web_settings_page(const WebDemoState &state, const char *version)
     }
     auto *feedback=make_label(screen,18,240,364,28,state.feedback);
     lv_obj_set_style_text_align(feedback,LV_TEXT_ALIGN_CENTER,0);
-    auto *hint=make_label(screen,24,274,352,22,"KEY选择  长按返回  BOOT确认");
+    auto *hint=make_label(screen,24,270,352,22,"KEY选择  长按返回  BOOT确认");
     lv_obj_set_style_text_align(hint,LV_TEXT_ALIGN_CENTER,0);
 }

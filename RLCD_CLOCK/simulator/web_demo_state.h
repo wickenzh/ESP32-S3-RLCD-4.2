@@ -13,6 +13,7 @@ struct WebDemoState {
     int page = 0, primary = 0, selection = 0;
     bool secondary = false, offline = false, manual_city = true;
     bool hourly = true, all_day = false, auto_return = true, alarm = true;
+    bool alert_flash = true;
     int volume = 80, sound = 0, rotation = 0, weather = 0, conversation = 0;
     double conversation_until = 0;
     bool pomodoro_completed = false;
@@ -113,6 +114,10 @@ struct WebDemoState {
             else if(selection==1){scene=Order;selection=0;}
             else if(selection==2){auto_return=!auto_return;message("设置已保存",now);}
             else if(selection==3){alarm=false;message("闹钟已关闭",now);}
+            else if(selection==kDisplaySettingsAlertFlashItem) {
+                alert_flash = !alert_flash;
+                message(alert_flash ? "预警闪烁已开启" : "预警闪烁已关闭", now);
+            }
             else {message("默认图片固定24h",now);}
         } else {
             if(selection==0){

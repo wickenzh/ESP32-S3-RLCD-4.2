@@ -2,7 +2,7 @@
 
 This document is for future AI agents or developers taking over `host_web/`.
 
-Current maintenance baseline: firmware v1.6.23, Host Web v1.0.12 and cache v89.
+Current maintenance baseline: firmware v1.6.23, Host Web v1.0.12 and cache v90.
 Read version fields rather than relying on historical paragraphs below. The
 current private checkout also has a Chinese maintenance entry at repository-root
 MAINTENANCE_START_HERE.md; that internal handoff is not part of the public export.
@@ -64,6 +64,10 @@ below its aspect ratio or allow controls to overlap. Mobile support is for
 viewing and editing; Web Serial operations still require desktop Chrome/Edge.
 
 ## Interactive Simulator
+
+The web build uses firmware calendar calculations and alert visibility rules.
+Keep the alert flash toggle and gallery rotation in separate display menu slots.
+Native golden screenshots retain fixed date fixtures.
 
 Keep the simulator aligned to the page content edges. Use 18px page headings,
 15px subsection headings, 12px muted metadata, and 16px control spacing. The

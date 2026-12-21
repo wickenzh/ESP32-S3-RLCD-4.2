@@ -1,5 +1,6 @@
 // 实现 SDL 日历页面主体，集中维护月份布局和预览农历文本。
 #include "sdl_preview_calendar.h"
+#include "calendar_lunar.h"
 
 #include <stdio.h>
 
@@ -181,6 +182,13 @@ void build_calendar_preview_body(lv_obj_t *screen, const struct tm *local)
                                    kTodayRadius,
                                    lv_color_black());
         }
+        const char *subtext = kLunarPreview[(day - 1) % array_count(kLunarPreview)];
+#ifdef WEATHER_CLOCK_WEB_SIMULATOR
+        auto date = *local;
+        date.tm_mday = day;
+        CalendarDayInfo info{};
+        subtext = calendar_day_info(date,&info) ? info.subtext : "--";
+#endif
         char day_text[4];
         snprintf(day_text, sizeof(day_text), "%d", day);
         lv_color_t text_color = today ? lv_color_white() : lv_color_black();
@@ -192,7 +200,7 @@ void build_calendar_preview_body(lv_obj_t *screen, const struct tm *local)
                                    &lv_font_montserrat_16,
                                    text_color);
         draw_preview_calendar_text(calendar,
-                                   kLunarPreview[(day - 1) % array_count(kLunarPreview)],
+                                   subtext,
                                    x + kDayTextXInset,
                                    y + kSubTextY,
                                    kCellWidth - kDayTextWidthInset,

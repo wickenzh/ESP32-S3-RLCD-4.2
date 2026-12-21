@@ -9,6 +9,8 @@
 #include <emscripten.h>
 #include <new>
 #include "web_demo_state.h"
+#include "ui_aggregate_clock_date.h"
+#include "ui_clock_alert_state.h"
 #include "web_build_info.h"
 #endif
 
@@ -189,10 +191,22 @@ static void build_aggregate_clock_preview_ui()
     aggregate_clock_set_text(view.icon,weather_icon_text("101").c_str());
     aggregate_clock_set_text(view.temperature,"26 C");
     aggregate_clock_set_text(view.range,"最高 29 C  最低 22 C");
+#ifdef WEATHER_CLOCK_WEB_SIMULATOR
+    LV_FONT_DECLARE(zh_font_16);
+    CalendarDayInfo info{};
+    AggregateClockDateText labels{};
+    const bool valid = calendar_day_info(local,&info);
+    fill_aggregate_clock_date_text(local.tm_mday,valid,info,&labels);
+    if(labels.compact_month_font) lv_obj_set_style_text_font(view.month,&zh_font_16,0);
+    aggregate_clock_set_text(view.day,labels.day);
+    aggregate_clock_set_text(view.month,labels.month);
+    aggregate_clock_set_text(view.lunar,labels.lunar);
+#else
     const bool solar=[]{const char *s=getenv("WEATHER_CLOCK_SDL_AGGREGATE_SOLAR_TERM");return s&&s[0]&&strcmp(s,"0")!=0;}();
     aggregate_clock_set_text(view.day,solar?"7":"8");
     aggregate_clock_set_text(view.month,solar?"今日":"五月");
     aggregate_clock_set_text(view.lunar,solar?"白露":"初八");
+#endif
     aggregate_clock_set_text(view.local_temp,"25.6 C");
     aggregate_clock_set_text(view.humidity,"58%");
     const char *theme=getenv("WEATHER_CLOCK_SDL_WEATHER_THEME");
@@ -203,9 +217,8 @@ static void build_aggregate_clock_preview_ui()
         if(fog)aggregate_clock_set_text(view.weather,"雾");
         aggregate_clock_weather_theme(view,fog?6:overcast?5:4);
         aggregate_clock_set_text(view.icon,weather_icon_text(fog?"501":overcast?"104":"101").c_str());
-        aggregate_clock_set_text(view.weather,fog?"雾":overcast?"阴":"多云");
-    }
-    if(theme && (strcmp(theme,"day")==0 || strcmp(theme,"rain")==0 || strcmp(theme,"snow")==0)) {
+        if(!fog)aggregate_clock_set_text(view.weather,overcast?"阴":"多云");
+    } else if(theme && (strcmp(theme,"day")==0 || strcmp(theme,"rain")==0 || strcmp(theme,"snow")==0)) {
         const bool rain=strcmp(theme,"rain")==0;
         const bool snow=strcmp(theme,"snow")==0;
         if(snow) {
@@ -472,7 +485,8 @@ static void render_web_demo()
         g_clock.build(root);g_clock.populate_sample_data();
         struct tm local={};localtime_r(&g_web_time,&local);g_clock.update_time(local);
         if(g_demo.scene==WebDemoState::Setup)g_clock.show_setup_status();
-        if(g_demo.scene==WebDemoState::Alert)g_clock.apply_alert(true);
+        if(g_demo.scene==WebDemoState::Alert)
+            g_clock.apply_alert(clock_alert_display_state(local.tm_sec,false,true,1,g_demo.alert_flash).visible);
         if(g_demo.scene==WebDemoState::Low){g_clock.update_battery(4);g_clock.apply_low_battery(true);}
     } else if(g_demo.scene==WebDemoState::Boot) {
         build_boot_preview_screen(WEB_FIRMWARE_VERSION);
@@ -513,7 +527,7 @@ EMSCRIPTEN_KEEPALIVE void demo_tick(double epoch, double now) {
     g_demo_now=now;
     lv_tick_inc(delta>1000?1000:delta);
     g_demo.advance(now);
-    if(g_demo.dirty || (g_demo.scene==WebDemoState::Work && g_demo_second!=g_web_time)) render_web_demo();
+    if(g_demo.dirty || ((g_demo.scene==WebDemoState::Work || g_demo.scene==WebDemoState::Alert) && g_demo_second!=g_web_time)) render_web_demo();
     g_demo_second=g_web_time;
     lv_timer_handler();
 }

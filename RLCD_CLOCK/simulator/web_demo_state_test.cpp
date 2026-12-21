@@ -4,6 +4,18 @@
 #include <iostream>
 int main() {
     WebDemoState s;
+    s.settings(0);
+    s.primary=kSettingsPrimaryDisplay;
+    s.press(0,false,1);
+    for(int i=0;i<kDisplaySettingsAlertFlashItem;++i) s.press(1,false,2+i);
+    s.press(0,false,10);
+    assert(!s.alert_flash);
+    s.press(1,false,11);
+    assert(s.selection==kDisplaySettingsGalleryRotationItem);
+    s.press(0,false,12);
+    assert(!s.alert_flash);
+    s.reset(0);
+    assert(s.alert_flash);
     s.press(0,false,1);assert(s.page==1);
     s.press(1,false,2);assert(s.scene==WebDemoState::Settings);
     s.press(1,false,3);assert(s.primary==1);

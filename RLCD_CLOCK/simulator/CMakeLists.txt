@@ -46,6 +46,8 @@ add_executable(weather_clock_sdl
     "sdl_preview_backend.cpp"
     "sdl_preview_boot.cpp"
     "sdl_preview_calendar.cpp"
+    "../main/ui/calendar_lunar.cpp"
+    "../main/ui/ui_clock_alert_state.cpp"
     "sdl_preview_clock.cpp"
     "sdl_preview_flip_cards.cpp"
     "sdl_preview_flip_clock.cpp"
