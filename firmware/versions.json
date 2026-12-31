@@ -1,6 +1,20 @@
 {
-  "latest": "v1.6.26",
+  "latest": "v1.7.0",
   "items": [
+    {
+      "version": "v1.7.0",
+      "notes": "v1.7.0：共 10 项更新。\n1. 黑白触摸版与非触摸版共用一份固件。开机自动检测 CST836U，无需在菜单中开启触控，…\n2. 工作页单指左滑翻页，右滑打开设置。翻页遵循已保存的顺序，跳过关闭的页面，末页再滑回到首…\n3. 设置支持直接点选。轻点左侧的网络、声音、显示或系统，再点右侧项目即可操作。例如，点“声…\n4. 在“显示 → 页面开关”点页面名称即可切换开关。“页面顺序”仅列出已启用页面，轻点一项…\n5. 点顶部“设置”即可退出菜单。在页面开关或排序界面，点标题先返回显示菜单。在“关于本机”…\n其余 5 项见源码仓库同版本 Release。",
+      "app": {
+        "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.7.0/weather_clock_v1.7.0.bin",
+        "sha256": "13e4ba9bf0b0d8c05937c6eb19d9f64c6cc54855ecc6f11cfbf87b4009122604",
+        "size": 6328880
+      },
+      "merged": {
+        "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.7.0/weather_clock_v1.7.0_merged.bin",
+        "sha256": "41b3c3530dbf901ad27a7c8077e487dfd9cde93ab1e7609b5ba137868dec1b28",
+        "size": 16509951
+      }
+    },
     {
       "version": "v1.6.26",
       "notes": "v1.6.26：共 2 项更新。\n1. 修复未判定为充电时，电压已明显升高但显示电量仍卡住偏低的问题：差距达到约 10% 且连…\n2. 收紧充电结束判定：提高电压回落门槛与确认次数，高电压区间要求相对最高点有更大回落，减少…\n完整说明见源码仓库同版本 Release。",
@@ -124,20 +138,6 @@
       "merged": {
         "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.18/weather_clock_v1.6.18_merged.bin",
         "sha256": "a0016cbfb1cfab8b7d0c9b8efd5e1f1d70b05139356be1624a72348926f94556",
-        "size": 16509951
-      }
-    },
-    {
-      "version": "v1.6.17",
-      "notes": "v1.6.17：共 2 项更新。\n1. 温湿历史曲线连线更加圆滑，保留真实小时采样点、最高/最低值标记和缺测断线，采样与刷新频…\n2. 图片时钟更换七张内置星期图片，分别对应周一至周日；使用阈值141、关闭抖动和反色、8p…\n完整说明见源码仓库同版本 Release。",
-      "app": {
-        "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.17/weather_clock_v1.6.17.bin",
-        "sha256": "39636e7faecf4da977440f2e266365a8b3bf62a5c4b28a3a08bdf7c3010fb9bb",
-        "size": 6317648
-      },
-      "merged": {
-        "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.17/weather_clock_v1.6.17_merged.bin",
-        "sha256": "be55b91d62bc67ce34ad0d11f0000835e80ec6139cec672aeea163fbbab9e3f7",
         "size": 16509951
       }
     }
