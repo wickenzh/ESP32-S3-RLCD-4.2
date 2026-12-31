@@ -124,11 +124,51 @@ static_assert(sizeof(DisplayFlushRuntimeState) == 136,
               "display flush runtime state must remain compact");
 static_assert(bridged_flush_ranges_merge_once(),
               "bridging flush ranges must collapse into one covered interval");
+
+// Shared with the synchronous flush callback only while holding the LVGL lock.
+bool s_staging_swipe = false;
+
+DisplayPort &panel()
+{
+    return app_display();
+}
+
+void send_partial_ranges(DisplayPort &display, DisplayFlushRuntimeState &runtime)
+{
+    ++runtime.partial_cycles;
+    runtime.partial_ranges += runtime.range_count;
+    const int64_t started = esp_timer_get_time();
+    for (int i = 0; i < runtime.range_count; ++i) {
+        display.RLCD_DisplayXRange(runtime.ranges[i].x1, runtime.ranges[i].x2);
+    }
+    const uint32_t transfer_us = static_cast<uint32_t>(esp_timer_get_time() - started);
+    runtime.partial_transfer_us += transfer_us;
+    runtime_health_record_display_flush(false, transfer_us);
+}
 } // namespace
+
+void stage_swipe_frame()
+{
+    // Rasterize the whole page once, including glyphs that cross strip edges.
+    s_staging_swipe = true;
+    lv_refr_now(nullptr);
+    s_staging_swipe = false;
+}
+
+void send_swipe_columns(int left, int right)
+{
+    if (left < 0 || left > right || right >= kDisplayWidth ||
+        ota_runtime_flags_load().reboot_pending) return;
+    auto &runtime = display_flush_runtime();
+    runtime.ranges[0] = {left, right};
+    runtime.range_count = 1;
+    send_partial_ranges(panel(), runtime);
+    runtime.range_count = 0;
+}
 
 void flush_callback(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color_map)
 {
-    DisplayPort &display = app_display();
+    DisplayPort &display = panel();
     DisplayFlushRuntimeState &runtime = display_flush_runtime();
 
     const OtaRuntimeFlagsSnapshot ota_at_flush_start =
@@ -146,7 +186,7 @@ void flush_callback(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color
     int clipped_y1 = area->y1 < 0 ? 0 : area->y1;
     int clipped_y2 = area->y2 >= kDisplayHeight ? kDisplayHeight - 1 : area->y2;
     bool touches_visible_area = clipped_x1 <= clipped_x2 && clipped_y1 <= clipped_y2;
-    if (touches_visible_area) {
+    if (touches_visible_area && !s_staging_swipe) {
         int area_x1 = clipped_x1;
         int area_x2 = clipped_x2;
         area_x1 &= ~1;
@@ -207,17 +247,7 @@ void flush_callback(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color
             runtime.full_transfer_us += transfer_us;
             runtime_health_record_display_flush(true, transfer_us);
         } else if (runtime.range_count > 0) {
-            ++runtime.partial_cycles;
-            runtime.partial_ranges += runtime.range_count;
-            const int64_t transfer_started_us = esp_timer_get_time();
-            for (int i = 0; i < runtime.range_count; ++i) {
-                display.RLCD_DisplayXRange(runtime.ranges[i].x1,
-                                           runtime.ranges[i].x2);
-            }
-            const uint32_t transfer_us = static_cast<uint32_t>(
-                esp_timer_get_time() - transfer_started_us);
-            runtime.partial_transfer_us += transfer_us;
-            runtime_health_record_display_flush(false, transfer_us);
+            send_partial_ranges(display, runtime);
         }
         TickType_t now_tick = xTaskGetTickCount();
         int active_page = active_work_page_load();

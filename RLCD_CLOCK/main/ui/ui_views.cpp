@@ -17,6 +17,7 @@
 #include "daily_saying_state.h"
 #include "local_sensor_state.h"
 #include "input_button_config.h"
+#include "input_tasks.h"
 #include "lvgl_bsp.h"
 #include "network_diagnostics_state.h"
 #include "ota_download_policy.h"
@@ -29,8 +30,10 @@
 #include "ui_aux_pages.h"
 #include "ui_settings_page.h"
 #include "ui_draw_cache.h"
+#include "ui_display_flush.h"
 #include "ui_info_page_state_internal.h"
 #include "ui_loop_schedule.h"
+#include "ui_page_reveal.h"
 #include "ui_runtime_schedule.h"
 #include "ui_setup_status.h"
 #include "ui_status_refresh_policy.h"
@@ -46,6 +49,7 @@
 #include "xiaozhi_ai.h"
 
 #include <esp_log.h>
+#include <esp_timer.h>
 #include <stdint.h>
 
 namespace {
@@ -80,6 +84,25 @@ static_assert(kUiWeatherNetworkStatusBits != 0,
 } // namespace
 
 namespace {
+uint32_t reveal_time_ms()
+{
+    return static_cast<uint32_t>(esp_timer_get_time() / 1000);
+}
+
+// Each step runs under the normal UI lock. No lock is held between bands.
+void reveal_work_page_band(UiPageReveal &reveal, bool first)
+{
+    if (first) {
+        stage_swipe_frame();
+        reveal.start(reveal_time_ms());
+    }
+    int left = 0;
+    int right = 0;
+    if (reveal.advance(reveal_time_ms(), left, right)) {
+        send_swipe_columns(left, right);
+    }
+}
+
 void show_boot_info_aux_page(VisibleAuxiliaryPage &visible_auxiliary_page)
 {
     build_boot_info_page();
@@ -134,6 +157,7 @@ void ui_task(void *)
     bool low_mode_visible = false;
     bool alert_visible = false;
     int visible_work_page = kWorkPageWeatherClock;
+    UiPageReveal reveal;
     int alert_index = -1;
     uint32_t alert_version = 0;
     bool last_battery_charging = false;
@@ -184,6 +208,10 @@ void ui_task(void *)
             if (battery_runtime_snapshot_load(&battery)) {
                 battery_snapshot_valid = true;
             }
+        }
+        const bool touch_blocked = battery.low_battery_mode || runtime_surfaces.setup_portal_active;
+        if (touch_blocked) {
+            input_set_touch_surface(TouchSurface::Disabled);
         }
         if (!battery.low_battery_mode && !runtime_surfaces.setup_portal_active) {
             ensure_active_work_page_enabled();
@@ -259,6 +287,15 @@ void ui_task(void *)
         if (lvgl_locked) {
             lvgl_lock_failures = 0;
             bool refresh_now = false;
+            bool start_reveal = false;
+            const bool interrupted = reveal.active() &&
+                (touch_blocked || runtime_surfaces.auxiliary_page_requested() ||
+                 visible_work_page != active_page || ota_flow_active());
+            if (interrupted) {
+                reveal.cancel();
+                lv_obj_invalidate(lv_scr_act());
+                refresh_now = true;
+            }
             bool info_requested = runtime_surfaces.info_requested;
             InfoPageStateSnapshot info_state = {};
             OtaRuntimeTimingSnapshot info_ota = {};
@@ -385,6 +422,7 @@ void ui_task(void *)
                         info_wait_input,
                         pdMS_TO_TICKS(kUiInfoPageOtaFallbackPollMs),
                         pdMS_TO_TICKS(kOtaStatusMinIntervalMs)));
+                if (!touch_blocked) input_set_touch_surface(TouchSurface::Info);
                 (void)ulTaskNotifyTake(pdTRUE, info_wait);
                 continue;
             }
@@ -433,6 +471,7 @@ void ui_task(void *)
                                                  network_diag_activity.last_activity_tick,
                                                  pdMS_TO_TICKS(kSettingsTimeoutMs)));
                 }
+                if (!touch_blocked) input_set_touch_surface(TouchSurface::Diagnostics);
                 (void)ulTaskNotifyTake(pdTRUE, network_diag_wait);
                 continue;
             }
@@ -450,14 +489,21 @@ void ui_task(void *)
                     setup_panel_visible = false;
                     settings_changed = true;
                 }
-                uint32_t settings_action_seq = settings_activity_action_sequence();
+                SettingsTap tap = {};
+                const bool tapped = input_take_settings_tap(tap);
+                const uint32_t settings_action_seq = settings_activity_action_sequence();
                 if (settings_action_seq != last_settings_action_seq) {
                     last_settings_action_seq = settings_action_seq;
                     handle_settings_action();
-                    settings_changed = true;
                     settings_action_handled = true;
+                } else if (tapped && !settings_changed && !touch_blocked) {
+                    settings_action_handled = handle_settings_tap(tap.x, tap.y);
+                }
+                if (settings_action_handled) {
+                    settings_changed = true;
                     runtime_surfaces = ui_runtime_surface_snapshot_load();
                     settings_requested = runtime_surfaces.settings_requested;
+                    if (!settings_requested) input_set_touch_surface(TouchSurface::Disabled);
                     if (!settings_requested && runtime_surfaces.info_requested) {
                         show_boot_info_aux_page(visible_auxiliary_page);
                         update_boot_info_page();
@@ -532,6 +578,9 @@ void ui_task(void *)
                             pdMS_TO_TICKS(kSettingsTimeoutMs),
                             pdMS_TO_TICKS(kOtaStatusMinIntervalMs)));
                     Lvgl_unlock();
+                    if (!touch_blocked && visible_auxiliary_page == VisibleAuxiliaryPage::kSettings) {
+                        input_set_touch_surface(TouchSurface::Settings);
+                    }
                     (void)ulTaskNotifyTake(pdTRUE, settings_wait);
                     continue;
                 }
@@ -573,6 +622,11 @@ void ui_task(void *)
                 last_xiaozhi_activity_sequence);
             active_page = active_work_page_load();
             if (visible_work_page != active_page) {
+                const bool swiped = input_take_page_swipe(visible_work_page, active_page);
+                start_reveal = swiped && !interrupted && !reveal.active() &&
+                               !touch_blocked && !mode_due && !setup_due &&
+                               !runtime_surfaces.auxiliary_page_requested() && !ota_flow_active();
+                reveal.cancel();
                 show_active_work_page();
                 visible_work_page = active_page;
                 apply_xiaozhi_page_activation(
@@ -727,12 +781,22 @@ void ui_task(void *)
                 }
                 refresh_now |= content_changed;
             }
-            if (refresh_now) {
+            if (start_reveal && active_work_page_load() == active_page &&
+                work_page_root(active_page) &&
+                !lv_obj_has_flag(work_page_root(active_page), LV_OBJ_FLAG_HIDDEN)) {
+                reveal_work_page_band(reveal, true);
+            } else if (refresh_now) {
                 lv_refr_now(nullptr);
+            }
+            if (!start_reveal && reveal.active()) {
+                reveal_work_page_band(reveal, false);
             }
             start_setup_prompt_after_ui = setup_panel_visible &&
                                           setup_prompt_playback_pending();
             Lvgl_unlock();
+            input_set_touch_surface(!battery.low_battery_mode &&
+                                    !runtime_surfaces.interactive_surface_requested()
+                                        ? TouchSurface::Work : TouchSurface::Disabled);
         } else {
             lvgl_lock_failures =
                 saturating_increment_u8(lvgl_lock_failures);
@@ -749,6 +813,10 @@ void ui_task(void *)
                                            runtime_surfaces)
                                      : pdMS_TO_TICKS(ui_lvgl_lock_retry_delay_ms(
                                            lvgl_lock_failures));
+        if (lvgl_locked && reveal.active()) {
+            const TickType_t next_band = pdMS_TO_TICKS(reveal.wait_ms(reveal_time_ms()));
+            if (next_band < delay_ticks) delay_ticks = next_band;
+        }
         delay_ticks = app_tick_nonzero_delay(delay_ticks);
         ulTaskNotifyTake(pdTRUE, delay_ticks);
     }

@@ -83,6 +83,7 @@
 
 ## 提醒与交互
 
+- **黑白触摸版（v1.7.0 起）**：单指左滑循环浏览已启用的页面，右滑打开设置。点左侧分类、右侧选项，点顶部“设置”返回。触控是可选操作，实体按键仍可用。
 - 两个实体按键用于页面切换、菜单移动、确认、返回和停止提示音。
 - 支持整点提醒、全天提醒和多档音量设置。
 - 小智 AI 可以设置一个单次闹钟，也可以启动、修改、查询或取消番茄钟。
@@ -107,6 +108,7 @@
 ## 硬件与软件
 
 - 开发板：[Waveshare ESP32-S3-RLCD-4.2](https://www.waveshare.com/product/esp32-s3-rlcd-4.2.htm)、[ESP32-S3-RLCD-4.2B](https://www.waveshare.com/esp32-s3-rlcd-4.2b.htm)。
+- 同一份固件支持黑白 [ESP32-S3-Touch-RLCD-4.2B](https://docs.waveshare.net/ESP32-S3-Touch-RLCD-4.2B/)，启动时自动检测触控器。**请勿刷入三色 Touch 4.2C。**
 - 主控：ESP32-S3-WROOM-1-N16R8，16MB Flash、8MB PSRAM。
 - 显示：4.2 英寸 400 × 300 RLCD。
 - 本地设备：RTC、温湿度传感器、电池 ADC 和实体按键。

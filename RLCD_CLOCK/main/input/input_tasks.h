@@ -2,3 +2,12 @@
 #pragma once
 
 void button_task(void *);
+
+enum class TouchSurface { Disabled, Work, Settings, Info, Diagnostics };
+struct SettingsTap {
+    int x;
+    int y;
+};
+void input_set_touch_surface(TouchSurface surface);
+bool input_take_settings_tap(SettingsTap &tap);
+bool input_take_page_swipe(int from, int to);

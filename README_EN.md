@@ -83,6 +83,7 @@ Weather and daily-saying data are cached. A temporary network failure does not e
 
 ## Reminders and Interaction
 
+- **Monochrome touch model (v1.7.0 and later):** Swipe left to cycle through enabled pages or right to open Settings. Tap a category on the left, then an option on the right. Tap the title to go back. Both physical buttons still work.
 - Two physical buttons handle page switching, menu movement, confirmation, return, and stopping alert audio.
 - Hourly reminders, all-day reminders, and multiple volume levels are supported.
 - Xiaozhi AI can configure one one-shot alarm and can start, replace, query, or cancel a Pomodoro timer.
@@ -107,6 +108,7 @@ The standalone [Power Demo](docs/Power%20Demo/README.md) under `docs/Power Demo/
 ## Hardware and Software
 
 - Board: [Waveshare ESP32-S3-RLCD-4.2](https://www.waveshare.com/product/esp32-s3-rlcd-4.2.htm), [ESP32-S3-RLCD-4.2B](https://www.waveshare.com/esp32-s3-rlcd-4.2b.htm).
+- The same firmware detects touch on the monochrome [ESP32-S3-Touch-RLCD-4.2B](https://docs.waveshare.com/ESP32-S3-Touch-RLCD-4.2B/) at startup. **Do not flash it onto the three-color Touch 4.2C.**
 - MCU module: ESP32-S3-WROOM-1-N16R8 with 16MB Flash and 8MB PSRAM.
 - Display: 4.2-inch 400 × 300 RLCD.
 - Local devices: RTC, temperature/humidity sensor, battery ADC, and physical buttons.

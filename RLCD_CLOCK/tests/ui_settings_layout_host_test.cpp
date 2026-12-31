@@ -32,5 +32,33 @@ int main()
     assert(!settings_grid_index_valid(kSettingsGridCapacity));
     const GridCell invalid = settings_grid_cell(kSettingsGridCapacity);
     assert(invalid.x == -1 && invalid.y == -1);
+
+    auto hit = [](int x, int y, int left, int top, int width, bool ota = false) {
+        return settings_touch_contains(x, y, left, top, left + width - 1,
+                                       top + kSettingsSecondaryH - 1, ota);
+    };
+    assert(hit(2, 62, 12, 66, 112));
+    assert(hit(133, 217, 12, 183, 112));
+    assert(!hit(134, 80, 12, 66, 112));
+    assert(!hit(139, 80, 150, 66, 228));
+    assert(hit(140, 100, 150, 66, 228));
+    assert(hit(387, 101, 150, 105, 228));
+    assert(hit(263, 80, 150, 66, 111));
+    assert(hit(264, 80, 267, 66, 111));
+    assert(hit(300, 175, 150, 144, 228, true));
+    assert(!hit(300, 176, 150, 144, 228, true));
+    for (int y = 0; y < 300; ++y) {
+        for (int x = 0; x < 400; ++x) {
+            int hits = 0;
+            for (int row = 0; row < 4; ++row) {
+                hits += hit(x, y, kSettingsPrimaryX, kSettingsListRowY[row], kSettingsPrimaryW);
+                hits += hit(x, y, kSettingsGridLeftX, kSettingsGridRowY[row], kSettingsGridColW);
+                hits += hit(x, y, kSettingsGridRightX, kSettingsGridRowY[row], kSettingsGridColW);
+            }
+            const bool inside = ((x >= 2 && x <= 133) || (x >= 140 && x <= 387)) &&
+                                y >= 62 && y <= 217;
+            assert(hits == (inside ? 1 : 0));
+        }
+    }
     return 0;
 }

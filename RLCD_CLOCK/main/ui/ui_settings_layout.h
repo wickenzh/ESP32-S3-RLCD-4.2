@@ -39,6 +39,22 @@ inline constexpr int kSettingsGridSwitchLabelDotGap = 4;
 inline constexpr int kSettingsSystemLongItemY = 144;
 inline constexpr int kSettingsDisplayLongItemY = 183;
 
+// Inclusive LVGL label bounds. Split each gap exactly once; keep the central
+// divider and the OTA status line outside the adjacent touch targets.
+constexpr bool settings_touch_contains(int x, int y, int left, int top, int right, int bottom,
+                                       bool ota_row)
+{
+    constexpr int side = 10;
+    constexpr int row_gap = kSettingsListRowY[1] - kSettingsListRowY[0] - kSettingsSecondaryH;
+    constexpr int grid_gap = kSettingsGridRightX - kSettingsGridLeftX - kSettingsGridColW;
+    static_assert(kSettingsPrimaryX + kSettingsPrimaryW + 2 * side < kSettingsSecondaryX);
+    const bool grid = right - left + 1 == kSettingsGridColW;
+    const int before = grid && left == kSettingsGridRightX ? grid_gap / 2 : side;
+    const int after = grid && left == kSettingsGridLeftX ? grid_gap - grid_gap / 2 : side;
+    return x >= left - before && x <= right + after &&
+           y >= top - row_gap / 2 && y <= bottom + (ota_row ? 2 : row_gap - row_gap / 2);
+}
+
 static_assert(kSettingsGridSwitchLabelRightPadding >=
                   kSettingsGridColW - kSettingsGridSwitchDotXOffset +
                       kSettingsGridSwitchLabelDotGap,

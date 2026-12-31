@@ -30,6 +30,21 @@ The battery icon is an estimate. Blinking indicates inferred charging, not USB p
 
 A small header clock appears only where the main content does not already show time, including when the AI clock is occupied by a focus timer. The day-progress strip tracks the day. Small changes normally use partial redraws; page switches and large changes may require a full redraw.
 
+### Monochrome touch controls (v1.7.0 and later)
+
+The ESP32-S3-Touch-RLCD-4.2B shares its firmware with the original and non-touch 4.2B boards. The clock detects the CST836U at startup. No setting is required. **Do not install this firmware on the three-color Touch 4.2C.**
+
+| Screen | Action |
+| --- | --- |
+| Work pages | Swipe left with one finger to advance in your saved order. Disabled pages are skipped, and the last page wraps to the first. Swipe right to open Settings. |
+| Settings | Tap Network, Sound, Display, or System on the left, then tap an item on the right. The action takes effect when you lift your finger. |
+| Display: page visibility | Tap a page name to toggle it. Keep at least one non-AI page enabled. |
+| Display: page order | Only enabled pages appear. Tap a page to swap it with the next one and save the order. No dragging is needed. |
+| Back | Tap the Settings title to exit. In either page management view, it takes you back to Display first. In System Info and Network Diagnostics, tap the title or the return area at the bottom. |
+| System | Tap Check for updates to select it, press BOOT to check, then press BOOT again to install an available update. Tapping Factory reset opens a prompt; only BOOT confirms the reset. |
+
+Swipes have a short horizontal transition. Button presses switch pages immediately. Tap targets extend beyond the outlines but exclude the center divider. Lift your finger between gestures. Wait for sync or updates to finish. Touch is suspended during setup and in low-battery mode. Buttons take priority and remain available if repeated read errors disable touch. Restart to detect the controller again.
+
 ## 3. Work pages
 
 | Page | Main content | Refresh behavior |

@@ -2,3 +2,4 @@
 #pragma once
 
 void handle_settings_action();
+bool handle_settings_tap(int x, int y);

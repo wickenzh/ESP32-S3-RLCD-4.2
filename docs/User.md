@@ -20,6 +20,10 @@ API Host is your QWeather account's assigned domain, not a key or API path. For 
 
 Settings close after about 30 idle seconds. The firmware UI is primarily in Simplified Chinese; this guide does not imply a language selector.
 
+## Monochrome touch model
+
+Starting with v1.7.0, the ESP32-S3-Touch-RLCD-4.2B uses the same firmware as the non-touch boards. Swipe left to cycle through pages or right to open Settings. Tap a category on the left, then an option on the right. Tap the title to go back. Both buttons still work. Use **BOOT** to check for or install updates and to confirm a factory reset. The three-color Touch 4.2C is not supported.
+
 ## Everyday use
 
 Eight pages provide Weather Clock, Picture Clock, Weather Board, Temperature & Humidity Clock, Calendar, History, Xiaozhi AI, and Aggregate Clock. Display settings control page visibility and order. The first page is home, and at least one non-AI page must remain.

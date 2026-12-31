@@ -1,5 +1,9 @@
 // 处理 BOOT 和 KEY 按键输入、页面切换和设置页操作请求。
 #include "input_tasks.h"
+#include "app_hardware.h"
+#include "driver/i2c_master.h"
+#include "touch_swipe.h"
+#include "esp_timer.h"
 
 #include "active_work_page_state_internal.h"
 #include "alarm_services.h"
@@ -26,6 +30,7 @@
 #include "esp_sleep.h"
 #include "esp_log.h"
 #include "freertos/task.h"
+#include <atomic>
 
 #define BUTTON_GPIO_CONFIG_FAILED_LOG_FORMAT "button gpio config failed: %s"
 #define BUTTON_GPIO_CONFIG_RETRY_LOG_FORMAT \
@@ -112,6 +117,160 @@ void IRAM_ATTR notify_button_edge(void *)
     if (higher_priority_task_woken == pdTRUE) {
         portYIELD_FROM_ISR();
     }
+}
+
+constexpr uint8_t kTouchAddress = 0x15;
+constexpr int kTouchTransferTimeoutMs = 8;
+constexpr unsigned kTouchFailureLimit = 4;
+constexpr unsigned kTouchRetryMs = 250;
+std::atomic<TouchSurface> s_touch_surface{TouchSurface::Disabled};
+// One outstanding release at most. Physical keys and page transitions invalidate it.
+std::atomic<uint32_t> s_settings_tap{0};
+std::atomic<int> s_swipe_route{-1};
+std::atomic<bool> s_touch_enabled{false};
+i2c_master_dev_handle_t s_touch_device = nullptr;
+TouchSwipe s_swipe;
+
+bool read_touch_block(uint8_t offset, TouchReport &report)
+{
+    // Keep the STOP between register selection and the five-byte read.
+    return i2c_master_transmit(s_touch_device, &offset, 1, kTouchTransferTimeoutMs) == ESP_OK &&
+           i2c_master_receive(s_touch_device, report.data + offset, 5, kTouchTransferTimeoutMs) == ESP_OK;
+}
+
+bool read_touch(TouchReport &report)
+{
+    return read_touch_block(0, report) &&
+           (!report.needs_coordinates() || read_touch_block(5, report)) &&
+           report.valid();
+}
+
+void disable_touch()
+{
+    s_touch_enabled.store(false);
+    if (i2c_master_bus_rm_device(s_touch_device) == ESP_OK) {
+        s_touch_device = nullptr;
+    } else {
+        ESP_LOGW(TAG, "Touch handle retained until reboot");
+    }
+}
+
+void start_touch()
+{
+    auto bus = app_i2c().Get_I2cBusHandle();
+    if (!bus || i2c_master_probe(bus, kTouchAddress, 30) != ESP_OK) {
+        ESP_LOGI(TAG, "Touch absent: buttons only");
+        return;
+    }
+    i2c_device_config_t dev = {};
+    dev.dev_addr_length = I2C_ADDR_BIT_LEN_7;
+    dev.device_address = kTouchAddress;
+    dev.scl_speed_hz = 400000;
+    if (i2c_master_bus_add_device(bus, &dev, &s_touch_device) != ESP_OK) {
+        ESP_LOGW(TAG, "Touch registration failed: buttons only");
+        return;
+    }
+    TouchReport report;
+    if (read_touch(report)) {
+        if (!report.released()) s_swipe.cancel();
+        s_touch_enabled.store(true);
+        ESP_LOGI(TAG, "Touch enabled: CST836U test");
+        return;
+    }
+    disable_touch();
+    ESP_LOGW(TAG, "Touch setup failed: buttons only");
+}
+
+bool touch_available(TouchSurface surface)
+{
+    if (surface != s_touch_surface.load() || battery_low_mode_load()) return false;
+    const auto pages = ui_runtime_surface_snapshot_load();
+    if (pages.setup_portal_active || ota_flow_active()) return false;
+    switch (surface) {
+    case TouchSurface::Work:
+        return !pages.auxiliary_page_requested();
+    case TouchSurface::Settings:
+        return pages.settings_requested && !pages.info_requested &&
+               !pages.network_diag_requested && !is_settings_sync_busy();
+    case TouchSurface::Info:
+        return pages.info_requested && !pages.settings_requested;
+    case TouchSurface::Diagnostics:
+        return pages.network_diag_requested && !pages.settings_requested;
+    default:
+        return false;
+    }
+}
+
+void dispatch_menu_tap(TouchSurface surface, const SettingsTap &tap)
+{
+    if (surface == TouchSurface::Settings) {
+        const uint32_t packed = (static_cast<uint32_t>(tap.x + 1) << 16) |
+                                static_cast<uint32_t>(tap.y);
+        uint32_t empty = 0;
+        if (!s_settings_tap.compare_exchange_strong(empty, packed)) return;
+    } else {
+        // Auxiliary pages only accept the title or the existing return hint.
+        if (tap.y >= 52 && tap.y < (surface == TouchSurface::Info ? 244 : 268)) return;
+        if (surface == TouchSurface::Info) {
+            info_page_clear();
+            return_to_system_settings_item(kSystemSettingsInfoItem, xTaskGetTickCount());
+        } else if (surface == TouchSurface::Diagnostics) {
+            cancel_network_diagnostics_sync();
+            network_diag_page_clear();
+            return_to_system_settings_item(kSystemSettingsNetworkDiagItem, xTaskGetTickCount());
+        }
+    }
+    notify_ui_task();
+}
+
+TickType_t touch_wait_ticks(bool button_transition)
+{
+    if (!s_touch_enabled.load()) return portMAX_DELAY;
+    const TouchSurface surface = s_touch_surface.load();
+    if (surface == TouchSurface::Disabled) {
+        s_swipe.cancel();
+        return portMAX_DELAY;
+    }
+    if (button_transition || !touch_available(surface)) {
+        s_swipe.cancel();
+        return pdMS_TO_TICKS(button_transition ? 16 : kTouchRetryMs);
+    }
+    static unsigned failures = 0;
+    TouchReport report;
+    if (!read_touch(report)) {
+        s_swipe.cancel();
+        if (++failures >= kTouchFailureLimit) {
+            disable_touch();
+            ESP_LOGW(TAG, "Touch disabled: read fault");
+            return portMAX_DELAY;
+        }
+        return pdMS_TO_TICKS(kTouchRetryMs);
+    }
+    failures = 0;
+    const uint32_t ms = static_cast<uint32_t>(esp_timer_get_time() / 1000);
+    const int page = active_work_page_load();
+    SettingsTap tap = {};
+    const auto action = s_swipe.update(report, ms, page, surface, &tap);
+    const TickType_t wait = pdMS_TO_TICKS(s_swipe.wait_ms(ms, surface != TouchSurface::Work));
+    if (action == TouchSwipe::None) return wait;
+    // A button edge or a surface change can arrive while the bus is occupied.
+    if (!gpio_get_level(kBootButtonGpio) || !gpio_get_level(kKeyButtonGpio) ||
+        !touch_available(surface) || alarm_stop_ringing_from_button() ||
+        pomodoro_stop_alert_from_button()) return wait;
+    if (action == TouchSwipe::Tap) {
+        dispatch_menu_tap(surface, tap);
+        return wait;
+    }
+    if (action == TouchSwipe::Next) {
+        const int next = next_enabled_work_page(page);
+        if (next == page) return wait;
+        s_swipe_route.store(page * kWorkPageCount + next);
+        active_work_page_store(next);
+    } else {
+        enter_settings_primary_menu(xTaskGetTickCount());
+    }
+    notify_ui_task();
+    return wait;
 }
 
 void disable_button_interrupts()
@@ -203,6 +362,34 @@ bool setup_button_edge_wakeup()
 }
 } // namespace
 
+void input_set_touch_surface(TouchSurface surface)
+{
+    if (s_touch_surface.load() == surface) return;
+    s_settings_tap.store(0);
+    s_swipe_route.store(-1);
+    s_touch_surface.store(surface);
+    if (s_touch_enabled.load()) {
+        (void)s_button_task_target.notify();
+    }
+}
+
+bool input_take_page_swipe(int from, int to)
+{
+    return s_swipe_route.exchange(-1) == from * kWorkPageCount + to;
+}
+
+bool input_take_settings_tap(SettingsTap &tap)
+{
+    const uint32_t packed = s_settings_tap.exchange(0);
+    if (!packed || s_touch_surface.load() != TouchSurface::Settings ||
+        !s_touch_enabled.load() || !gpio_get_level(kBootButtonGpio) ||
+        !gpio_get_level(kKeyButtonGpio) || !touch_available(TouchSurface::Settings)) {
+        return false;
+    }
+    tap = {static_cast<int>(packed >> 16) - 1, static_cast<int>(packed & 0xffff)};
+    return true;
+}
+
 void button_task(void *)
 {
     gpio_config_t button = {};
@@ -219,6 +406,7 @@ void button_task(void *)
     s_button_task_target.publish(xTaskGetCurrentTaskHandle());
     const bool edge_wakeup_ready = setup_button_edge_wakeup();
     regular_app_task_mark_ready(RegularAppTaskId::kButton);
+    if (edge_wakeup_ready) start_touch();
 
     TickType_t boot_pressed_since = 0;
     TickType_t key_pressed_since = 0;
@@ -232,6 +420,11 @@ void button_task(void *)
         TickType_t now = xTaskGetTickCount();
         bool boot_pressed = gpio_get_level(kBootButtonGpio) == 0;
         bool key_pressed = gpio_get_level(kKeyButtonGpio) == 0;
+        const bool button_was_down = boot_pressed_since != 0 || key_pressed_since != 0;
+        if (boot_pressed || key_pressed) {
+            s_settings_tap.store(0);
+            s_swipe_route.store(-1);
+        }
 
         if (boot_pressed) {
             if (boot_pressed_since == 0) {
@@ -347,7 +540,12 @@ void button_task(void *)
                                           boot_pressed,
                                           key_pressed,
                                           press_tracking_active)) {
-            (void)ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+            const TickType_t wait = touch_wait_ticks(button_was_down);
+            if (wait != portMAX_DELAY) {
+                (void)ulTaskNotifyTake(pdTRUE, wait);
+            } else {
+                (void)ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+            }
             continue;
         }
 

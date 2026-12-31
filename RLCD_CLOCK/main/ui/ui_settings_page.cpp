@@ -39,8 +39,8 @@ struct SettingsRenderWorkspace {
 };
 
 struct SettingsRenderCache {
-    uint32_t magic;
     lv_obj_t *settings_root;
+    uint32_t magic;
     int primary;
     int selected;
     int ota_state;
@@ -50,6 +50,7 @@ struct SettingsRenderCache {
     bool focus_secondary;
     bool page_order_mode;
     bool page_toggle_mode;
+    int8_t order_indices[kWorkPageCount];
 };
 
 // update_settings_page() is serialized by the UI task. Keep its complete text
@@ -536,6 +537,13 @@ bool update_settings_secondary_items(
                                                                     array_count(visible_order_indices),
                                                                     secondary_state.work_page_enabled_mask)
                                   : 0;
+    if (navigation.page_order_mode) {
+        // Disabled pages are omitted; display slot i need not be order index i.
+        auto &cache = settings_render_cache();
+        for (int i = 0; i < kWorkPageCount; ++i) {
+            cache.order_indices[i] = i < visible_order_count ? visible_order_indices[i] : -1;
+        }
+    }
     for (int i = 0; i < kSettingsSecondaryMaxCount; ++i) {
         int slot = kSettingsPrimaryCount + i;
         if (!s_settings_labels[slot]) {
@@ -649,6 +657,39 @@ bool update_settings_page()
     changed |= update_settings_ota_panel(ota_panel_visible, ota);
     changed |= update_settings_feedback_label();
     return changed;
+}
+
+SettingsHit settings_hit_test(int x, int y, const SettingsNavigationSnapshot &navigation)
+{
+    const auto &cache = settings_render_cache();
+    if (!cache.settings_root || cache.settings_root != auxiliary_page_root(AuxiliaryPage::kSettings) ||
+        lv_obj_has_flag(cache.settings_root, LV_OBJ_FLAG_HIDDEN) ||
+        cache.primary != navigation.primary_selection ||
+        cache.page_toggle_mode != navigation.page_toggle_mode ||
+        cache.page_order_mode != navigation.page_order_mode) {
+        return {};
+    }
+    if (x >= 24 && x < 376 && y >= 6 && y < 52) {
+        return {SettingsHit::Back};
+    }
+    for (int slot = 0; slot < kSettingsLabelCount; ++slot) {
+        auto *label = s_settings_labels[slot];
+        if (!label || lv_obj_has_flag(label, LV_OBJ_FLAG_HIDDEN)) continue;
+        lv_area_t area;
+        lv_obj_get_coords(label, &area);
+        const bool ota_row = cache.primary == kSettingsPrimarySystem &&
+                             slot == kSettingsPrimaryCount + kSystemSettingsOtaItem;
+        if (!settings_layout::settings_touch_contains(x, y, area.x1, area.y1,
+                                                      area.x2, area.y2, ota_row)) continue;
+        if (slot < kSettingsPrimaryCount) return {SettingsHit::Primary, slot};
+        const int index = slot - kSettingsPrimaryCount;
+        if (navigation.page_order_mode) {
+            if (index >= kWorkPageCount || cache.order_indices[index] < 0) return {};
+            return {SettingsHit::Secondary, cache.order_indices[index]};
+        }
+        return {SettingsHit::Secondary, index};
+    }
+    return {};
 }
 
 void clear_settings_page_object_refs()

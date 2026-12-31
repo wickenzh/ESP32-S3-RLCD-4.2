@@ -29,6 +29,7 @@
 #include "ui_settings_feedback.h"
 #include "ui_settings_navigation.h"
 #include "ui_settings_navigation_state_internal.h"
+#include "ui_settings_page.h"
 #include "ui_text_format.h"
 #include "ui_work_page_catalog.h"
 #include "work_page_ids.h"
@@ -506,11 +507,8 @@ void handle_system_settings_action(
         ota_handle_info_key();
     }
 }
-} // namespace
-
-void handle_settings_action()
+void apply_settings_action(SettingsNavigationSnapshot navigation)
 {
-    SettingsNavigationSnapshot navigation = settings_navigation_snapshot();
     int primary = navigation.primary_selection;
     if (primary < 0 || primary >= kSettingsPrimaryCount) {
         primary = kSettingsPrimaryNetwork;
@@ -550,4 +548,60 @@ void handle_settings_action()
     } else if (primary == kSettingsPrimarySystem) {
         handle_system_settings_action(selected, navigation);
     }
+}
+} // namespace
+
+void handle_settings_action()
+{
+    apply_settings_action(settings_navigation_snapshot());
+}
+
+bool handle_settings_tap(int x, int y)
+{
+    if (!settings_page_requested() || is_settings_sync_busy() || ota_flow_active()) return false;
+    auto navigation = settings_navigation_snapshot();
+    const SettingsHit hit = settings_hit_test(x, y, navigation);
+    if (hit.kind == SettingsHit::None) return false;
+    settings_activity_record(xTaskGetTickCount());
+    if (hit.kind == SettingsHit::Back) {
+        if (navigation.page_order_mode || navigation.page_toggle_mode) {
+            handle_settings_key_long();
+        } else {
+            settings_page_clear();
+            reset_settings_navigation_state();
+            clear_settings_feedback();
+        }
+        return true;
+    }
+    if (hit.kind == SettingsHit::Primary) {
+        if (navigation.page_order_mode) active_work_page_store(first_enabled_work_page());
+        navigation = {};
+        navigation.primary_selection = hit.index;
+        settings_navigation_store(navigation);
+        reset_settings_confirmation();
+        clear_settings_feedback();
+        return true;
+    }
+    navigation.focus_secondary = true;
+    if (navigation.page_order_mode) {
+        navigation.page_order_selection = hit.index;
+    } else {
+        navigation.selection = hit.index;
+    }
+    settings_navigation_store(navigation);
+    clear_settings_feedback();
+    if (navigation.primary_selection == kSettingsPrimarySystem) {
+        // Software update and factory-reset confirmation require a physical BOOT press.
+        if (hit.index == kSystemSettingsOtaItem) {
+            reset_settings_confirmation();
+            return true;
+        }
+        if (hit.index == kSystemSettingsFactoryResetItem &&
+            settings_confirmation_pending(SettingsConfirmation::kFactoryReset)) {
+            set_settings_feedback(kFactoryResetConfirmFeedback, kSettingsTimeoutMs);
+            return true;
+        }
+    }
+    apply_settings_action(navigation);
+    return true;
 }
