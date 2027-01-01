@@ -1,6 +1,20 @@
 {
-  "latest": "v1.7.0",
+  "latest": "v1.7.1",
   "items": [
+    {
+      "version": "v1.7.1",
+      "notes": "v1.7.1：共 10 项更新。\n1. 黑白触摸版可直接点“设置 → 系统 → 检查更新”发起检查。发现新版后，在 60 秒内…\n2. 默认 NVS 初始化异常时不再自动擦除，显示存储恢复提示并停止正常启动，避免已有设置被…\n3. 校验 RTC 总线读取、停振标志、BCD 和日期；写入后回读核对，允许跨秒并最多尝试两…\n4. 改善慢网 OTA 下载的超时处理。下载有进度时维护看门狗，持续无进展或超过下载时限时结…\n5. 修复显示传输失败后可能留下未更新区域的问题。保护尚未完成的显示缓冲，合并失败列并安排补…\n其余 5 项见源码仓库同版本 Release。",
+      "app": {
+        "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.7.1/weather_clock_v1.7.1.bin",
+        "sha256": "1980a45ade8b6ae95ae72177050947d83075062b399afd8356e4857f2e5bebf1",
+        "size": 6330176
+      },
+      "merged": {
+        "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.7.1/weather_clock_v1.7.1_merged.bin",
+        "sha256": "4eff9a8dfbd3b876c6150eb5f07494dd89580764ab104e47b2e8df58b4d3806c",
+        "size": 16509951
+      }
+    },
     {
       "version": "v1.7.0",
       "notes": "v1.7.0：共 10 项更新。\n1. 黑白触摸版与非触摸版共用一份固件。开机自动检测 CST836U，无需在菜单中开启触控，…\n2. 工作页单指左滑翻页，右滑打开设置。翻页遵循已保存的顺序，跳过关闭的页面，末页再滑回到首…\n3. 设置支持直接点选。轻点左侧的网络、声音、显示或系统，再点右侧项目即可操作。例如，点“声…\n4. 在“显示 → 页面开关”点页面名称即可切换开关。“页面顺序”仅列出已启用页面，轻点一项…\n5. 点顶部“设置”即可退出菜单。在页面开关或排序界面，点标题先返回显示菜单。在“关于本机”…\n其余 5 项见源码仓库同版本 Release。",
@@ -124,20 +138,6 @@
       "merged": {
         "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.19/weather_clock_v1.6.19_merged.bin",
         "sha256": "b196d8ea1a98190f6cb17efcd44b496ec98b46cba514b7783e50003ddfad4a52",
-        "size": 16509951
-      }
-    },
-    {
-      "version": "v1.6.18",
-      "notes": "v1.6.18：共 1 项更新。\n1. 修复小智语音回复出现沙哑和杂音的问题，并调整专用音频DMA及尾音排空等待；普通提示音继…\n完整说明见源码仓库同版本 Release。",
-      "app": {
-        "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.18/weather_clock_v1.6.18.bin",
-        "sha256": "9ca2c5982fce0c435c0463f32ac1bf3882ea903cfc6837bc32d891bcdaa37138",
-        "size": 6317648
-      },
-      "merged": {
-        "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.6.18/weather_clock_v1.6.18_merged.bin",
-        "sha256": "a0016cbfb1cfab8b7d0c9b8efd5e1f1d70b05139356be1624a72348926f94556",
         "size": 16509951
       }
     }
