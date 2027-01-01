@@ -38,6 +38,7 @@ class DisplayPort {
     bool                reset_gpio_configured_ = false;
     bool                ready_ = false;
     bool                initializing_ = false;
+    bool                pending_color_ = false;
 #if (AlgorithmOptimization == 3)
     uint16_t *PixelIndexLUT = NULL;
     uint8_t *PixelBitLUT = NULL;
@@ -64,8 +65,9 @@ class DisplayPort {
     bool IsReady() const;
     void RLCD_Init();
     void RLCD_ColorClear(uint8_t color);
-    void RLCD_Display();
-    void RLCD_DisplayXRange(uint16_t x1, uint16_t x2);
+    bool RLCD_BufferWritable();
+    bool RLCD_Display();
+    bool RLCD_DisplayXRange(uint16_t x1, uint16_t x2);
 	#if (AlgorithmOptimization != 3)
     void RLCD_SetPortraitPixel(uint16_t x, uint16_t y, uint8_t color);      //竖屏显示
     void RLCD_SetLandscapePixel(uint16_t x, uint16_t y, uint8_t color);     //横屏显示

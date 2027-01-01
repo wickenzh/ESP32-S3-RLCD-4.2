@@ -77,6 +77,9 @@ let assetDevicePort;
 let assetPartitionVerified = false;
 let assetPartition;
 let assetPartitions = [];
+let assetIdentity;
+let deviceBusy = false;
+let inspectionEpoch = 0;
 let firmwareDevicePort;
 let firmwarePartitions = [];
 let firmwareAppTargets = [];
@@ -86,6 +89,37 @@ let firmwareFlashSizeText = "-";
 let firmwareInstallBusy = false;
 let firmwareInstallSnapshot;
 let firmwareSession;
+
+function invalidateInstallConfirmation() {
+  firmwareInstallSnapshot = undefined;
+  $("#firmwareInstallConfirm").hidden = true;
+}
+
+function installationMatches(snapshot) {
+  const image = selectedRemoteFirmwareImage("merged");
+  return Boolean(snapshot && snapshot === firmwareInstallSnapshot && snapshot.session &&
+    snapshot.session === firmwareSession && !snapshot.session.disconnected &&
+    snapshot.device === firmwareDevicePort && snapshot.device === firmwareSession.device &&
+    snapshot.version === remoteFirmwareManifest?.version && image &&
+    snapshot.image.sha256 === image.sha256 && snapshot.image.size === image.size &&
+    snapshot.image.url === image.url && firmwareChipVerified && firmwareFlashSizeBytes >= image.size);
+}
+
+function bindDeviceAction(selector, action) {
+  $(selector).addEventListener("click", async () => {
+    if (deviceBusy) return;
+    deviceBusy = true;
+    updateAssetWriteButtons();
+    updateFirmwareInstallSummary();
+    try {
+      await action();
+    } finally {
+      deviceBusy = false;
+      updateAssetWriteButtons();
+      updateFirmwareInstallSummary();
+    }
+  });
+}
 function formatFirmwareBuildTime(buildTime) {
   if (!buildTime) return tr("固件构建时间暂不可用");
   const date = new Date(buildTime);
@@ -102,6 +136,7 @@ function updateFirmwareVersionBuildTime() {
 }
 
 async function closeFirmwareSession() {
+  invalidateInstallConfirmation();
   const session = firmwareSession;
   firmwareSession = undefined;
   if (!session) return;
@@ -146,6 +181,8 @@ function describePort(selectedPort) {
 }
 
 function resetAssetDeviceState(message = "未核对") {
+  assetDevicePort = undefined;
+  assetIdentity = undefined;
   assetPartitionVerified = false;
   assetPartition = undefined;
   assetPartitions = [];
@@ -213,7 +250,8 @@ function setProgress(prefix, written, total) {
 }
 
 function updateAssetWriteButtons() {
-  const hasSerial = "serial" in navigator;
+  const hasSerial = "serial" in navigator && !deviceBusy;
+  $("#buildAssetsBtn").disabled = deviceBusy;
   const hasPackage = Boolean(generatedAssetPackage);
   const packageFits = Boolean(generatedAssetPackage && assetPartition && generatedAssetPackage.byteLength <= assetPartition.size);
   $("#writerLockedNotice").hidden = hasPackage;
@@ -1319,10 +1357,11 @@ function formatMergeActions(merge) {
 
 function inspectAssetPackageHeader(headerBytes, partitionSize) {
   if (!headerBytes || headerBytes.byteLength < 24) return { status: "incomplete" };
+  if (headerBytes.every(value => value === 0xff)) return { status: "empty" };
   const view = new DataView(headerBytes.buffer, headerBytes.byteOffset, headerBytes.byteLength);
-  if (view.getUint32(0, true) !== MAGIC_WCA1 || view.getUint16(4, true) !== 1) return { status: "empty" };
+  if (view.getUint32(0, true) !== MAGIC_WCA1 || view.getUint16(4, true) !== 1) return { status: "invalid" };
   const totalSize = view.getUint32(12, true);
-  if (totalSize < 24 || totalSize > partitionSize || totalSize > MAX_ASSETS_SIZE) return { status: "empty" };
+  if (totalSize < 24 || totalSize > partitionSize || totalSize > MAX_ASSETS_SIZE) return { status: "invalid" };
   return { status: "ok", totalSize };
 }
 
@@ -1402,6 +1441,7 @@ function collectCustomConfigEntries() {
 }
 
 function buildAssetPackage() {
+  if (deviceBusy) return;
   $("#assetReadyNotice").hidden = true;
   let configEntries;
   try {
@@ -1703,8 +1743,8 @@ function updateFirmwareInstallSummary() {
     ? (firmwareFlashSizeText === "-" ? describePort(firmwareDevicePort) : `${describePort(firmwareDevicePort)} / ${firmwareFlashSizeText}`)
     : tr("未连接"));
   const ready = Boolean(firmwareSession && firmwareDevicePort && firmwareChipVerified && firmwareFlashSizeBytes > 0 && selectedRemoteFirmwareImage("merged"));
-  $("#firmwareInstallConnectBtn").disabled = !("serial" in navigator) || firmwareInstallBusy;
-  $("#firmwareInstallBtn").disabled = !ready || firmwareInstallBusy;
+  $("#firmwareInstallConnectBtn").disabled = !("serial" in navigator) || firmwareInstallBusy || deviceBusy;
+  $("#firmwareInstallBtn").disabled = !ready || firmwareInstallBusy || deviceBusy || Boolean(firmwareInstallSnapshot);
 }
 
 function setFirmwareInstallBusy(busy) {
@@ -1720,18 +1760,29 @@ function setFirmwareInstallProgress(value, state) {
 }
 
 function showFirmwareInstallConfirm() {
-  if (firmwareInstallBusy || !firmwareDevicePort || !firmwareChipVerified || !firmwareFlashSizeBytes) return;
-  firmwareInstallSnapshot = {
+  const image = selectedRemoteFirmwareImage("merged");
+  if (deviceBusy || firmwareInstallBusy || !image || !firmwareSession ||
+      firmwareSession.device !== firmwareDevicePort || !firmwareChipVerified || !firmwareFlashSizeBytes) return;
+  if (image.size > firmwareFlashSizeBytes) {
+    setText($("#firmwareInstallResult"), () => tr("固件超过设备容量，已取消写入。"));
+    return;
+  }
+  firmwareInstallSnapshot = Object.freeze({
+    session: firmwareSession,
+    device: firmwareDevicePort,
     version: remoteFirmwareManifest?.version,
     target: "merged",
-    image: selectedRemoteFirmwareImage("merged")
-  };
+    image: Object.freeze({ ...image })
+  });
   $("#firmwareInstallConfirm").hidden = false;
   $("#firmwareInstallBtn").disabled = true;
 }
 
 async function installLatestFirmware() {
-  if (firmwareInstallBusy || !firmwareInstallSnapshot?.image) return;
+  if (firmwareInstallBusy || !installationMatches(firmwareInstallSnapshot)) {
+    invalidateInstallConfirmation();
+    return;
+  }
   setFirmwareInstallBusy(true);
   const snapshot = firmwareInstallSnapshot;
   $("#firmwareInstallConfirm").hidden = true;
@@ -1745,8 +1796,17 @@ async function installLatestFirmware() {
     await downloadRemoteFirmware();
     if (!verifiedFirmwareData || selectedFirmware?.version !== snapshot.version) throw new LocalizedError(() => tr("固件校验未通过，未执行写入。"));
     setFirmwareInstallProgress(60, tr("校验通过，准备写入"));
-    const success = await writeFirmware();
+    if (!installationMatches(snapshot) || selectedFirmware.sha256 !== snapshot.image.sha256 ||
+        selectedFirmware.url !== snapshot.image.url || verifiedFirmwareData.byteLength !== snapshot.image.size) {
+      throw new LocalizedError(() => tr("设备或固件已变化，请重新连接并确认。"));
+    }
+    const success = await writeFirmware(snapshot);
     if (!success) throw new Error($("#flashResult").textContent || tr("安装失败，可重试。"));
+    if (!success.resetSent) {
+      setFirmwareInstallProgress(100, tr("写入完成，请手动复位"));
+      setText($("#firmwareInstallResult"), () => tr("固件已写入，请短按 RST，无需重新烧录。"));
+      return;
+    }
     setFirmwareInstallProgress(100, tr("安装完成，设备正在复位"));
     setText($("#firmwareInstallResult"), () => tr("安装完成。请按需打开配网或快捷配置；页面不会自动跳转。"));
   } catch (error) {
@@ -1754,7 +1814,7 @@ async function installLatestFirmware() {
     setText($("#firmwareInstallResult"), () => error.message);
   } finally {
     await closeFirmwareSession();
-    firmwareInstallSnapshot = undefined;
+    resetFirmwareDeviceState();
     setFirmwareInstallBusy(false);
     updateFirmwareInstallSummary();
   }
@@ -1904,6 +1964,46 @@ function isAssetsPartition(partition) {
   return Boolean(partition && partition.label === "assets" && partition.type === 0x01 && partition.subtype === 0x40);
 }
 
+function safeAssetLayout(bytes, partitions, capacity) {
+  if (!Number.isSafeInteger(capacity) || capacity <= 0 ||
+      bytes?.byteLength !== PARTITION_TABLE_SIZE || !partitions.length ||
+      partitions.filter(p => p.label === "assets").length !== 1) return false;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  // IDF ends its entries with either the checksum record or erased padding.
+  const end = partitions.length * 32;
+  if (end >= 0xc00 || ![0xebeb, 0xffff].includes(view.getUint16(end, true))) return false;
+  for (let i = 0; i < end; i += 32) if (view.getUint16(i, true) !== 0x50aa) return false;
+  let previousEnd = PARTITION_TABLE_OFFSET + PARTITION_TABLE_SIZE;
+  for (const p of [...partitions].sort((a, b) => a.address - b.address)) {
+    if (!p.size || p.address % 4096 || p.size % 4096 ||
+        p.address < previousEnd || p.address + p.size > capacity) return false;
+    previousEnd = p.address + p.size;
+  }
+  return isAssetsPartition(findAssetsPartition(partitions));
+}
+
+function captureAssetTarget() {
+  return {
+    identity: assetIdentity, device: assetDevicePort, partition: assetPartition,
+    bytes: generatedAssetPackage, restore: generatedRestoreApiOnly, baud: $("#assetBaudRate").value
+  };
+}
+
+async function verifyAssetTarget(loader, chip, target) {
+  const mac = await loader.chip.readMac(loader);
+  const capacity = (await loader.getFlashSize()) * 1024;
+  const table = new Uint8Array(await loader.readFlash(PARTITION_TABLE_OFFSET, PARTITION_TABLE_SIZE, () => {}));
+  const parts = parsePartitionTable(table);
+  if (!target?.identity || !assetPartitionVerified || target.identity !== assetIdentity ||
+      target.device !== assetDevicePort || target.partition !== assetPartition ||
+      target.bytes !== generatedAssetPackage || target.restore !== generatedRestoreApiOnly ||
+      !/ESP32-S3/i.test(chip) || !mac || String(mac) !== target.identity.mac ||
+      capacity !== target.identity.capacity || !safeAssetLayout(table, parts, capacity) ||
+      !table.every((v, i) => v === target.identity.table[i])) {
+    throw new LocalizedError(() => tr("设备、分区或资源包已变化，请重新核对。"));
+  }
+}
+
 function isAppPartition(partition) {
   return Boolean(partition && partition.type === 0x00 && (partition.label === "ota_0" || partition.label === "ota_1"));
 }
@@ -2001,13 +2101,19 @@ async function inspectAssetDevice() {
     setText($("#assetWriteState"), () => tr("连接并读取分区表"));
     const chipName = await loader.main();
     const macAddress = await loader.chip.readMac(loader);
+    const capacity = (await loader.getFlashSize()) * 1024;
     setText($("#assetChipName"), () => chipName || tr("已连接"));
     setText($("#assetMacAddress"), () => macAddress || "-");
     appendWriteLog(tr`[${nowText()}] 正在读取分区表 0x${PARTITION_TABLE_OFFSET.toString(16)}\n`);
     const tableBytes = await loader.readFlash(PARTITION_TABLE_OFFSET, PARTITION_TABLE_SIZE, (_chunk, read, total) => {
       setProgress("assetWrite", read, total);
     });
-    const partitions = parsePartitionTable(tableBytes);
+    const table = new Uint8Array(tableBytes);
+    const partitions = parsePartitionTable(table);
+    if (!/ESP32-S3/i.test(chipName) || !macAddress || !safeAssetLayout(table, partitions, capacity)) {
+      throw new LocalizedError(() => tr("设备、分区或资源包已变化，请重新核对。"));
+    }
+    assetIdentity = { mac: String(macAddress), capacity, table };
     assetPartitions = partitions;
     assetPartition = renderPartitionTable(partitions, {
       tbodyId: "partitionTableBody",
@@ -2043,6 +2149,8 @@ async function inspectAssetDevice() {
 }
 
 function resetFirmwareDeviceState(message = "未读取") {
+  invalidateInstallConfirmation();
+  setText($("#firmwareInstallConnection"), () => tr("设备未连接"));
   firmwareDevicePort = undefined;
   firmwarePartitions = [];
   firmwareAppTargets = [];
@@ -2060,7 +2168,10 @@ function resetFirmwareDeviceState(message = "未读取") {
 
 async function inspectFirmwareDevice() {
   if (firmwareInstallBusy) return;
+  const epoch = ++inspectionEpoch;
   await closeFirmwareSession();
+  resetFirmwareDeviceState();
+  if (epoch !== inspectionEpoch) return;
   if (!("serial" in navigator)) {
     setText($("#flashResult"), () => tr("当前浏览器不支持 Web Serial。请使用 Chrome 或 Edge。"));
     return;
@@ -2075,6 +2186,7 @@ async function inspectFirmwareDevice() {
   try {
     const esptool = await importEsptool();
     selectedPort = await navigator.serial.requestPort();
+    if (epoch !== inspectionEpoch) return;
     firmwareDevicePort = selectedPort;
     setText($("#firmwareDeviceName"), () => describePort(selectedPort));
     setText($("#flashResult"), () => tr`已选择设备：${describePort(selectedPort)}。正在读取分区表...`);
@@ -2123,8 +2235,11 @@ async function inspectFirmwareDevice() {
     setText($("#flashResult"), () => appCount
       ? tr`分区表读取完成：${[ota0, ota1].filter(Boolean).map((partition) => `${partition.label} ${hex(partition.address)} / ${formatBytes(partition.size)}`).join("，")}。App 固件只能写入这些分区；merged 固件仍写入 0x0。`
       : tr("分区表为空或不可用。完整安装可继续；高级 App 更新需要有效分区表。"));
+    if (epoch !== inspectionEpoch) throw new LocalizedError(() => tr("设备或固件已变化，请重新连接并确认。"));
     firmwareSession = { loader, transport, device: selectedPort };
   } catch (error) {
+    setText($("#firmwareInstallConnection"), () => tr("设备未连接"));
+    setText($("#firmwareInstallResult"), () => error.message);
     firmwareDevicePort = undefined;
     firmwarePartitions = [];
     firmwareChipVerified = false;
@@ -2185,7 +2300,7 @@ async function loadRemoteFirmwareManifest() {
     remoteFirmwareOptions = [];
     showFirmwareOptionMessage("在线固件加载失败");
     setText($("#firmwareWriteState"), () => tr("在线固件加载失败"));
-    setText($("#flashResult"), () => tr`${error.message} 请稍后刷新，或切换为自定义固件文件。`);
+    setText($("#firmwareInstallResult"), () => tr`${error.message} 请稍后刷新页面重试。`);
     updateFirmwareInstallSummary();
   }
 }
@@ -2203,7 +2318,7 @@ async function downloadRemoteFirmware() {
   setText($("#firmwareWriteState"), () => tr("正在下载在线固件"));
   setText($("#flashResult"), () => tr`正在下载 ${remoteFirmwareManifest.version} 的 ${target.label} 固件...`);
   const response = await fetch(firmwareImage.url, { cache: "no-store" });
-  if (!response.ok) throw new LocalizedError(() => tr`固件下载失败：HTTP ${response.status}。可切换为自定义固件文件后手动选择 bin。`);
+  if (!response.ok) throw new LocalizedError(() => tr`固件下载失败：HTTP ${response.status}。请重新连接设备后重试。`);
   const total = Number(response.headers.get("content-length")) || Number(firmwareImage.size) || 0;
   const chunks = [];
   let received = 0;
@@ -2287,6 +2402,10 @@ function wait(ms) {
 }
 
 async function setSerialSignals(transport, device, signals) {
+  if (typeof device.setSignals !== "function" &&
+      (typeof transport.setDTR !== "function" || typeof transport.setRTS !== "function")) {
+    throw new LocalizedError(() => tr("设备未连接"));
+  }
   if ("dataTerminalReady" in signals && typeof transport.setDTR === "function") {
     await transport.setDTR(Boolean(signals.dataTerminalReady));
   }
@@ -2308,25 +2427,35 @@ async function resetDeviceAfterFlash(transport, device, log) {
     await setSerialSignals(transport, device, { dataTerminalReady: false, requestToSend: false });
     await wait(250);
     log(tr("复位信号已发送。\n"));
+    return true;
   } catch (error) {
     log(tr`复位信号发送失败：${error.message}\n`);
     log(tr("如果设备没有自动启动，请短按 RST 或重新插拔 USB。\n"));
+    return false;
   }
 }
 
-async function writeBinaryWithEsptool({ data, offset, baudRateValue, stateId, percentId, progressId, log, eraseSize, devicePort, session }) {
+async function writeBinaryWithEsptool({ data, offset, baudRateValue, stateId, percentId, progressId, log, eraseSize, devicePort, session, assetTarget }) {
   if (!("serial" in navigator)) throw new LocalizedError(() => tr("当前浏览器不支持 Web Serial。请使用 Chrome 或 Edge。"));
-  const esptool = await importEsptool();
-  const device = devicePort || await navigator.serial.requestPort();
-  const Transport = esptool.Transport;
-  const ESPLoader = esptool.ESPLoader;
-  const transport = session?.transport || new Transport(device, true);
+  const esptool = session ? undefined : await importEsptool();
+  const device = devicePort;
+  if (!device || (!session && !assetTarget)) throw new LocalizedError(() => tr("设备未连接"));
+  const transport = session?.transport || new esptool.Transport(device, true);
   const terminal = { clean: () => {}, writeLine: (line) => log(`${line}\n`), write: (text) => log(text) };
-  const loader = session?.loader || new ESPLoader({ transport, baudrate: Number(baudRateValue), terminal });
+  const loader = session?.loader || new esptool.ESPLoader({ transport, baudrate: Number(baudRateValue), terminal });
+  let resetSent = false;
   try {
     setText($(`#${stateId}`), () => tr("连接设备中"));
     log(tr`目标设备：${describePort(device)}\n`);
-    if (!session) await loader.main();
+    if (session && (session !== firmwareSession || session.device !== device || session.disconnected)) {
+      throw new LocalizedError(() => tr("设备或固件已变化，请重新连接并确认。"));
+    }
+    if (!session) {
+      await verifyAssetTarget(loader, await loader.main(), assetTarget);
+      if (offset !== assetTarget.partition.address || data.byteLength > assetTarget.partition.size) {
+        throw new LocalizedError(() => tr("设备、分区或资源包已变化，请重新核对。"));
+      }
+    }
     setText($(`#${stateId}`), () => tr("写入中"));
     const binary = data instanceof Uint8Array ? data : new Uint8Array(data);
     const binaryString = uint8ArrayToBinaryString(binary);
@@ -2353,20 +2482,19 @@ async function writeBinaryWithEsptool({ data, offset, baudRateValue, stateId, pe
     $(`#${progressId}`).value = 100;
     setText($(`#${percentId}`), () => "100%");
     setText($(`#${stateId}`), () => tr("写入完成，正在复位"));
-    if (!session) await resetDeviceAfterFlash(transport, device, log);
-    setText($(`#${stateId}`), () => tr("写入完成，设备已复位"));
   } finally {
-    if (session) await resetDeviceAfterFlash(transport, device, log);
+    if (session && session === firmwareSession) firmwareSession = undefined;
     try {
-      if (session) firmwareSession = undefined;
-      await transport.disconnect();
-    } catch (error) {
-      console.warn(error);
+      resetSent = await resetDeviceAfterFlash(transport, device, log);
+    } finally {
+      await transport.disconnect().catch(console.warn);
     }
   }
+  setText($(`#${stateId}`), () => resetSent ? tr("写入完成，已发送复位信号") : tr("写入完成，请手动复位"));
+  return { resetSent };
 }
 
-async function readDeviceAssetPackage({ log, baudRateValue, devicePort, partition, setState, setProgress }) {
+async function readDeviceAssetPackage({ log, baudRateValue, devicePort, partition, setState, setProgress, assetTarget }) {
   if (!("serial" in navigator)) throw new LocalizedError(() => tr("当前浏览器不支持 Web Serial。请使用 Chrome 或 Edge。"));
   const esptool = await importEsptool();
   const Transport = esptool.Transport;
@@ -2376,15 +2504,13 @@ async function readDeviceAssetPackage({ log, baudRateValue, devicePort, partitio
   const loader = new ESPLoader({ transport, baudrate: Number(baudRateValue), terminal });
   try {
     setState(() => tr("正在读取设备上的资源包"));
-    await loader.main();
+    await verifyAssetTarget(loader, await loader.main(), assetTarget);
     const headerBytes = new Uint8Array(await loader.readFlash(partition.address, 24, (_chunk, read, total) => setProgress(read, total)));
     const header = inspectAssetPackageHeader(headerBytes, partition.size);
-    if (header.status === "incomplete") {
-      throw cannotReadDevicePackError();
-    }
     if (header.status === "empty") {
       return { empty: true };
     }
+    if (header.status !== "ok") throw cannotReadDevicePackError();
     const packBytes = header.totalSize === 24
       ? headerBytes
       : new Uint8Array(await loader.readFlash(partition.address, header.totalSize, (_chunk, read, total) => setProgress(read, total)));
@@ -2392,9 +2518,7 @@ async function readDeviceAssetPackage({ log, baudRateValue, devicePort, partitio
       throw cannotReadDevicePackError();
     }
     const parsed = parseAssetPackage(packBytes);
-    if (!parsed) {
-      return { empty: true };
-    }
+    if (!parsed) throw cannotReadDevicePackError();
     return { empty: false, entries: parsed.entries, bytes: packBytes };
   } catch (error) {
     if (error instanceof LocalizedError) throw error;
@@ -2413,8 +2537,8 @@ async function readDeviceAssetPackage({ log, baudRateValue, devicePort, partitio
   }
 }
 
-async function readDevicePackOmittingSaying({ log, baudRateValue, devicePort, partition, setState, setProgress }) {
-  const existing = await readDeviceAssetPackage({ log, baudRateValue, devicePort, partition, setState, setProgress });
+async function readDevicePackOmittingSaying(options) {
+  const existing = await readDeviceAssetPackage(options);
   if (!existing || existing.empty || !existing.entries) {
     throw cannotReadDevicePackError();
   }
@@ -2429,6 +2553,9 @@ async function readDevicePackOmittingSaying({ log, baudRateValue, devicePort, pa
 }
 
 async function writeAssets() {
+  const assetTarget = captureAssetTarget();
+  const { bytes: generatedAssetPackage, partition: assetPartition, device: assetDevicePort,
+          restore: generatedRestoreApiOnly } = assetTarget;
   if (!generatedAssetPackage) {
     appendWriteLog(tr("请先生成资源包。\n"));
     return;
@@ -2443,8 +2570,9 @@ async function writeAssets() {
     appendWriteLog(tr`[${nowText()}] 开始准备恢复每日 API 获取，将保留设备上的其它自定义资源，仅移除底部文字。\n`);
     try {
       data = await readDevicePackOmittingSaying({
+        assetTarget,
         log: appendWriteLog,
-        baudRateValue: $("#assetBaudRate").value,
+        baudRateValue: assetTarget.baud,
         devicePort: assetDevicePort,
         partition: assetPartition,
         setState: (render) => setText($("#assetWriteState"), render),
@@ -2464,8 +2592,9 @@ async function writeAssets() {
     appendWriteLog(tr`[${nowText()}] 开始写入资源，将先读取设备上已有资源并按类型合并，未包含的类型会保留。\n`);
     try {
       const devicePack = await readDeviceAssetPackage({
+        assetTarget,
         log: appendWriteLog,
-        baudRateValue: $("#assetBaudRate").value,
+        baudRateValue: assetTarget.baud,
         devicePort: assetDevicePort,
         partition: assetPartition,
         setState: (render) => setText($("#assetWriteState"), render),
@@ -2492,8 +2621,9 @@ async function writeAssets() {
   try {
     await writeBinaryWithEsptool({
       data,
+      assetTarget,
       offset: assetPartition.address,
-      baudRateValue: $("#assetBaudRate").value,
+      baudRateValue: assetTarget.baud,
       stateId: "assetWriteState",
       percentId: "assetWritePercent",
       progressId: "assetWriteProgress",
@@ -2509,6 +2639,8 @@ async function writeAssets() {
 }
 
 async function eraseAssets() {
+  const assetTarget = captureAssetTarget();
+  const { partition: assetPartition, device: assetDevicePort } = assetTarget;
   if (!generatedAssetPackage) {
     appendWriteLog(tr("请先生成资源包，再进行资源写入操作。\n"));
     return;
@@ -2525,8 +2657,9 @@ async function eraseAssets() {
   try {
     await writeBinaryWithEsptool({
       data: erasedHeader,
+      assetTarget,
       offset: assetPartition.address,
-      baudRateValue: $("#assetBaudRate").value,
+      baudRateValue: assetTarget.baud,
       stateId: "assetWriteState",
       percentId: "assetWritePercent",
       progressId: "assetWriteProgress",
@@ -2541,8 +2674,9 @@ async function eraseAssets() {
   }
 }
 
-async function writeFirmware() {
-  if (!selectedFirmware) return false;
+async function writeFirmware(snapshot) {
+  if (!installationMatches(snapshot) || !selectedFirmware || !firmwareInstallBusy ||
+      selectedFirmware.source !== "remote" || currentFirmwareTarget().kind !== "merged") return false;
   const target = currentFirmwareTarget();
   if (target.kind === "app" && (!firmwareDevicePort || target.partitions.length === 0)) {
     setText($("#flashResult"), () => tr("App 分区写入前必须先选择设备并读取分区表，不能使用旧地址或静默兜底。"));
@@ -2579,7 +2713,7 @@ async function writeFirmware() {
     : target.partitions.map((partition) => `${partition.label} ${hex(partition.address)} / ${formatBytes(partition.size)}`).join("，");
   setText($("#flashResult"), () => tr`写入确认：文件类型 ${target.kind === "merged" ? "merged bin" : "OTA App bin"}；目标分区 ${partitionText}；实际地址 ${firmwareTargetOffsetText(target)}；分区大小 ${target.kind === "merged" ? tr("完整镜像写入 0x0") : target.partitions.map((partition) => formatBytes(partition.size)).join(" + ")}；文件大小 ${formatBytes(data.byteLength)}；SHA256 ${sha}`);
   try {
-    await writeBinaryWithEsptool({
+    const result = await writeBinaryWithEsptool({
       data,
       offset: target.partitions.map((partition) => partition.address),
       baudRateValue: $("#firmwareBaudRate").value,
@@ -2588,11 +2722,10 @@ async function writeFirmware() {
       progressId: "firmwareWriteProgress",
       log: (text) => { if (text.trim()) setText($("#flashResult"), () => text.trim()); },
       eraseSize: data.byteLength,
-      session: firmwareSession,
-      devicePort: target.kind === "app" ? firmwareDevicePort : firmwareDevicePort
+      session: snapshot.session,
+      devicePort: snapshot.device
     });
-    setText($("#flashResult"), () => tr`${target.label} 烧录完成，设备正在重启。`);
-    return true;
+    return result;
   } catch (error) {
     setText($("#firmwareWriteState"), () => tr("烧录失败"));
     setText($("#flashResult"), () => tr`烧录失败：${error.message}`);
@@ -2601,8 +2734,11 @@ async function writeFirmware() {
 }
 
 function activateTab(tabId, updateAddress = true) {
+  if (tabId !== "firmware") ++inspectionEpoch;
   if (tabId !== "firmware" && firmwareSession && !firmwareInstallBusy) {
-    closeFirmwareSession().then(() => resetFirmwareDeviceState()).catch(console.warn);
+    const closing = closeFirmwareSession();
+    resetFirmwareDeviceState();
+    closing.catch(console.warn);
   }
   if (!$$(".tab").some(tab => tab.dataset.tab === tabId)) tabId = "firmware";
   clearNextStepHint();
@@ -2633,7 +2769,8 @@ async function registerServiceWorker() {
     let hasExistingController = Boolean(navigator.serviceWorker.controller);
     let isRefreshing = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (firmwareSession || firmwareInstallBusy) return;
+      if (firmwareSession || firmwareInstallBusy || deviceBusy || port || generatedAssetPackage ||
+          $$("#settings input").some(input => input.type === "checkbox" ? input.checked : input.value)) return;
       if (!hasExistingController) {
         hasExistingController = true;
         return;
@@ -2652,6 +2789,19 @@ async function registerServiceWorker() {
 }
 
 bindTabs();
+if ("serial" in navigator) {
+  navigator.serial.addEventListener("disconnect", event => {
+    if (event.target === assetDevicePort) resetAssetDeviceState();
+    if (event.target !== firmwareDevicePort) return;
+    ++inspectionEpoch;
+    if (firmwareSession) firmwareSession.disconnected = true;
+    invalidateInstallConfirmation();
+    if (!firmwareInstallBusy) {
+      closeFirmwareSession().catch(console.warn);
+      resetFirmwareDeviceState();
+    }
+  });
+}
 document.addEventListener("click", clearNextStepHint, true);
 document.addEventListener("input", clearNextStepHint, true);
 document.addEventListener("change", clearNextStepHint, true);
@@ -2763,20 +2913,19 @@ $("#goToWriterBtn").addEventListener("click", () => {
   hintNextStep("#selectAssetDeviceBtn");
 });
 $("#downloadAssetsBtn").addEventListener("click", downloadAssets);
-$("#selectAssetDeviceBtn").addEventListener("click", inspectAssetDevice);
-$("#writeAssetsBtn").addEventListener("click", writeAssets);
-$("#eraseAssetsBtn").addEventListener("click", eraseAssets);
-$("#selectFirmwareDeviceBtn").addEventListener("click", inspectFirmwareDevice);
-$("#firmwareInstallConnectBtn").addEventListener("click", inspectFirmwareDevice);
+bindDeviceAction("#selectAssetDeviceBtn", inspectAssetDevice);
+bindDeviceAction("#writeAssetsBtn", writeAssets);
+bindDeviceAction("#eraseAssetsBtn", eraseAssets);
+bindDeviceAction("#firmwareInstallConnectBtn", inspectFirmwareDevice);
 $("#firmwareInstallBtn").addEventListener("click", showFirmwareInstallConfirm);
-$("#firmwareInstallCancelBtn").addEventListener("click", async () => {
+bindDeviceAction("#firmwareInstallCancelBtn", async () => {
   await closeFirmwareSession();
   resetFirmwareDeviceState();
   firmwareInstallSnapshot = undefined;
   $("#firmwareInstallConfirm").hidden = true;
   updateFirmwareInstallSummary();
 });
-$("#firmwareInstallConfirmBtn").addEventListener("click", installLatestFirmware);
+bindDeviceAction("#firmwareInstallConfirmBtn", installLatestFirmware);
 $("#firmwareSource").addEventListener("change", () => {
   const source = $("#firmwareSource").value;
   const useRemote = source === "remote";
@@ -2838,4 +2987,4 @@ $("#firmwareInput").addEventListener("change", () => {
     : firmwareTargetHint(target));
   if (file && isLocalFirmwareFileAllowed(file, target)) hintNextStep("#writeFirmwareBtn");
 });
-$("#writeFirmwareBtn").addEventListener("click", writeFirmware);
+// Legacy template controls are inert: only a confirmed online install may write.

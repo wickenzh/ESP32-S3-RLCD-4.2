@@ -1,13 +1,26 @@
 // 验证正常局部刷新保持静默，仅异常全屏刷新输出诊断。
 #include "ui_display_diag_policy.h"
+#include "ui_display_retry.h"
 #include "ui_page_reveal.h"
 
 #include <assert.h>
 
 int main()
 {
+    DisplayRetry retry;
+    int left, right;
+    assert(!retry.take(left, right));
+    assert(retry.failed(14, 18));
+    assert(!retry.failed(40, 60));
+    retry.finish();
+    assert(retry.take(left, right) && left == 14 && right == 60);
+    assert(!retry.failed(14, 60));
+    retry.finish();
+    assert(retry.take(left, right));
+    retry.finish();
+    assert(!retry.take(left, right));
+    assert(retry.failed(0, 399));
     UiPageReveal reveal;
-    int left = 0, right = 0;
     assert(!reveal.advance(0, left, right));
     const uint32_t start = UINT32_MAX - 45;
     reveal.start(start);

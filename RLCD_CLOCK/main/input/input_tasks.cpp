@@ -15,6 +15,7 @@
 #include "network_diagnostics_state.h"
 #include "network_sync_requests.h"
 #include "ota_services.h"
+#include "ota_runtime_state.h"
 #include "pomodoro_services.h"
 #include "runtime_health.h"
 #include "task_notification_target.h"
@@ -185,7 +186,13 @@ bool touch_available(TouchSurface surface)
 {
     if (surface != s_touch_surface.load() || battery_low_mode_load()) return false;
     const auto pages = ui_runtime_surface_snapshot_load();
-    if (pages.setup_portal_active || ota_flow_active()) return false;
+    if (pages.setup_portal_active) return false;
+    if (surface == TouchSurface::OtaConfirm) {
+        return pages.settings_requested && !pages.info_requested &&
+               !pages.network_diag_requested && !is_settings_sync_busy() &&
+               ota_runtime_state_load() == kOtaAvailable && ota_flow_active();
+    }
+    if (ota_flow_active()) return false;
     switch (surface) {
     case TouchSurface::Work:
         return !pages.auxiliary_page_requested();
@@ -203,9 +210,10 @@ bool touch_available(TouchSurface surface)
 
 void dispatch_menu_tap(TouchSurface surface, const SettingsTap &tap)
 {
-    if (surface == TouchSurface::Settings) {
+    if (surface == TouchSurface::Settings || surface == TouchSurface::OtaConfirm) {
         const uint32_t packed = (static_cast<uint32_t>(tap.x + 1) << 16) |
-                                static_cast<uint32_t>(tap.y);
+                                static_cast<uint32_t>(tap.y) |
+                                (surface == TouchSurface::OtaConfirm ? 0x8000u : 0u);
         uint32_t empty = 0;
         if (!s_settings_tap.compare_exchange_strong(empty, packed)) return;
     } else {
@@ -362,6 +370,11 @@ bool setup_button_edge_wakeup()
 }
 } // namespace
 
+bool input_touch_enabled()
+{
+    return s_touch_enabled.load();
+}
+
 void input_set_touch_surface(TouchSurface surface)
 {
     if (s_touch_surface.load() == surface) return;
@@ -381,12 +394,13 @@ bool input_take_page_swipe(int from, int to)
 bool input_take_settings_tap(SettingsTap &tap)
 {
     const uint32_t packed = s_settings_tap.exchange(0);
-    if (!packed || s_touch_surface.load() != TouchSurface::Settings ||
+    const auto surface = (packed & 0x8000u) ? TouchSurface::OtaConfirm : TouchSurface::Settings;
+    if (!packed || s_touch_surface.load() != surface ||
         !s_touch_enabled.load() || !gpio_get_level(kBootButtonGpio) ||
-        !gpio_get_level(kKeyButtonGpio) || !touch_available(TouchSurface::Settings)) {
+        !gpio_get_level(kKeyButtonGpio) || !touch_available(surface)) {
         return false;
     }
-    tap = {static_cast<int>(packed >> 16) - 1, static_cast<int>(packed & 0xffff)};
+    tap = {static_cast<int>(packed >> 16) - 1, static_cast<int>(packed & 0x7fff)};
     return true;
 }
 

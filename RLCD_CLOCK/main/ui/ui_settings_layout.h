@@ -37,6 +37,13 @@ inline constexpr int kSettingsGridSwitchLabelLeftPadding = 0;
 inline constexpr int kSettingsGridSwitchLabelRightPadding = 22;
 inline constexpr int kSettingsGridSwitchLabelDotGap = 4;
 inline constexpr int kSettingsSystemLongItemY = 144;
+inline constexpr int kOtaInstallHintY = 218;
+constexpr bool ota_install_hit(int x, int y, bool visible)
+{
+    return visible && x >= kSettingsSecondaryX && x < kSettingsSecondaryX + kSettingsSecondaryW &&
+           y >= kOtaInstallHintY - 8 && y < kOtaInstallHintY + 28;
+}
+static_assert(kOtaInstallHintY - 8 > kSettingsSystemLongItemY + kSettingsSecondaryH + 2);
 inline constexpr int kSettingsDisplayLongItemY = 183;
 
 // Inclusive LVGL label bounds. Split each gap exactly once; keep the central

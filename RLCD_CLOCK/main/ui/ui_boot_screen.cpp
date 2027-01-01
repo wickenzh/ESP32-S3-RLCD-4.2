@@ -129,6 +129,17 @@ void finish_boot_anim_to_last_frame()
     vTaskDelay(pdMS_TO_TICKS(kBootAnimFinishHoldMs));
 }
 
+void show_storage_recovery_screen(const char *reason)
+{
+    if (!Lvgl_lock(kBootScreenLvglLockTimeoutMs)) return;
+    lv_obj_t *screen = lv_scr_act();
+    make_centered_label(screen, 8, 88, 384, 24, reason, "NVS status");
+    make_centered_label(screen, 8, 130, 384, 24, "Storage not erased. Restart to retry.", "NVS retry");
+    make_centered_label(screen, 8, 172, 384, 24, "Back up NVS before recovery.", "NVS backup");
+    lv_refr_now(nullptr);
+    Lvgl_unlock();
+}
+
 void show_boot_screen()
 {
     lv_obj_t *screen = lv_scr_act();

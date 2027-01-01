@@ -672,6 +672,13 @@ SettingsHit settings_hit_test(int x, int y, const SettingsNavigationSnapshot &na
     if (x >= 24 && x < 376 && y >= 6 && y < 52) {
         return {SettingsHit::Back};
     }
+    if (settings_layout::ota_install_hit(
+            x, y, cache.primary == kSettingsPrimarySystem &&
+                  cache.selected == kSystemSettingsOtaItem && cache.ota_state == kOtaAvailable &&
+                  navigation.focus_secondary && navigation.selection == kSystemSettingsOtaItem &&
+                  settings_ota_hint_visible())) {
+        return {SettingsHit::Install};
+    }
     for (int slot = 0; slot < kSettingsLabelCount; ++slot) {
         auto *label = s_settings_labels[slot];
         if (!label || lv_obj_has_flag(label, LV_OBJ_FLAG_HIDDEN)) continue;

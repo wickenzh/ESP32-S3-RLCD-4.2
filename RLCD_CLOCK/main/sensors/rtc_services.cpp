@@ -69,7 +69,10 @@ void copy_rtc_time_to_tm(const rtcTimeStruct_t &rtc_time, struct tm *tm_time)
 void restore_system_time_from_rtc()
 {
     rtcTimeStruct_t rtc_time = {};
-    Rtc_GetTime(&rtc_time);
+    if (!Rtc_GetTime(&rtc_time)) {
+        ESP_LOGW(TAG, "RTC read failed or clock integrity lost; ignoring hardware time");
+        return;
+    }
     if (!rtc_time_fields_in_range(rtc_time)) {
         ESP_LOGW(TAG, RTC_INVALID_TIME_LOG_FORMAT,
                  rtc_time.year, rtc_time.month, rtc_time.day,
@@ -116,10 +119,15 @@ void sync_rtc_from_system_time()
         ESP_LOGW(TAG, RTC_SYNC_TIME_NOT_PLAUSIBLE_LOG_FORMAT);
         return;
     }
-    Rtc_SetTime(local.tm_year + kTmYearOffset,
-                local.tm_mon + kTmMonthOffset,
-                local.tm_mday,
-                local.tm_hour,
-                local.tm_min,
-                local.tm_sec);
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        rtcTimeStruct_t verified = {};
+        if (!Rtc_SetTime(local.tm_year + kTmYearOffset, local.tm_mon + kTmMonthOffset,
+                         local.tm_mday, local.tm_hour, local.tm_min, local.tm_sec) ||
+            !Rtc_GetTime(&verified)) continue;
+        struct tm readback = {};
+        copy_rtc_time_to_tm(verified, &readback);
+        const time_t actual = mktime(&readback);
+        if (actual == now || actual == now + 1) return;
+    }
+    ESP_LOGW(TAG, "RTC write verification failed; system time retained");
 }

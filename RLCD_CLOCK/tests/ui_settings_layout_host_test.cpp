@@ -17,6 +17,10 @@ int main()
     assert(kSettingsSecondaryX == 150);
     assert(kSettingsSecondaryW == 228);
     assert(kSettingsSecondaryH == 30);
+    assert(!ota_install_hit(260, 160, true));
+    assert(!ota_install_hit(260, 228, false));
+    assert(!ota_install_hit(110, 228, true));
+    assert(ota_install_hit(260, 228, true));
     assert(kSettingsGridSwitchLabelRightPadding >=
            kSettingsGridColW - kSettingsGridSwitchDotXOffset +
                kSettingsGridSwitchLabelDotGap);

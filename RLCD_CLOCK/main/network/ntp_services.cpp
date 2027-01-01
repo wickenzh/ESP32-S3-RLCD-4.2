@@ -9,6 +9,7 @@
 #include "housekeeping_schedule_notify.h"
 #include "ntp_runtime_state_internal.h"
 #include "ntp_wait_policy.h"
+#include "network_boot_sync.h"
 #include "network_sync_wait.h"
 #include "rtc_services.h"
 #include "sensor_time.h"
@@ -132,10 +133,17 @@ NetworkSyncCompletionWaitResult wait_for_ntp_synced_time(
         *synced_time = local;
         return NetworkSyncCompletionWaitResult::kCompleted;
     }
-    const TickType_t total_wait = ntp_total_wait_ticks<TickType_t>(
+    TickType_t total_wait = ntp_total_wait_ticks<TickType_t>(
         static_cast<unsigned>(max_retries),
         kNtpPollDelay,
         kNtpMaxFiniteWait);
+    const int remaining = boot_sync_remaining_ms();
+    if (remaining <= 0) return NetworkSyncCompletionWaitResult::kTimedOut;
+    if (remaining <= kBootStartupBudgetMs) {
+        const TickType_t budget = pdMS_TO_TICKS(remaining);
+        if (!budget) return NetworkSyncCompletionWaitResult::kTimedOut;
+        if (total_wait > budget) total_wait = budget;
+    }
     const uint32_t total_wait_ms =
         ntp_wait_ticks_to_milliseconds<TickType_t, uint32_t>(
             total_wait,

@@ -374,13 +374,13 @@
                 <div><span>最新版本</span><div class="firmware-version-line"><strong id="firmwareInstallVersion">加载中</strong><small id="firmwareVersionBuildTime">固件构建时间加载中</small></div></div>
                 <div><span>已选设备</span><strong id="firmwareInstallDevice">未连接</strong></div>
               </div>
-              <p class="firmware-install-warning">这会覆盖固件、分区表和设备资源。确认后将下载、校验并写入最新 merged 固件。</p>
+              <p class="firmware-install-warning">完整安装将覆盖固件和分区表，可能清除 Wi-Fi、天气设置和自定义资源。需保留数据时，请取消并在设备上使用 OTA。</p>
               <div class="firmware-install-actions">
                 <button id="firmwareInstallConnectBtn" class="primary-button" type="button">① 连接设备并识别</button>
                 <button id="firmwareInstallBtn" class="primary-button" type="button" disabled>② 安装最新固件</button>
               </div>
               <div id="firmwareInstallConfirm" class="firmware-confirm" hidden>
-                <p><strong>请确认完整安装</strong><span>这会覆盖固件、分区表和设备资源。确认后将下载、校验并写入最新 merged 固件。</span></p>
+                <p><strong>请确认完整安装</strong><span>完整安装将覆盖固件和分区表，可能清除 Wi-Fi、天气设置和自定义资源。需保留数据时，请取消并在设备上使用 OTA。</span></p>
                 <div><button id="firmwareInstallCancelBtn" class="secondary-button" type="button">取消</button><button id="firmwareInstallConfirmBtn" class="primary-button" type="button">我已了解并继续</button></div>
               </div>
               <div class="progress-block firmware-install-progress">

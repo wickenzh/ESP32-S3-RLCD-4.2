@@ -152,10 +152,8 @@ void run_boot_connectivity_sync()
         return;
     }
     int remaining_ms = boot_sync_remaining_ms();
-    uint32_t wifi_timeout_ms = remaining_ms > 0 && remaining_ms < kBootWifiConnectTimeoutMs
-                                   ? remaining_ms
-                                   : kBootWifiConnectTimeoutMs;
-    if (!wait_for_wifi_connected(wifi_timeout_ms)) {
+    const uint32_t wifi_timeout_ms = boot_wifi_wait_ms(remaining_ms);
+    if (!wifi_timeout_ms || !wait_for_wifi_connected(wifi_timeout_ms)) {
         update_boot_screen(kBootScreenCompletePercent, "Wi-Fi timeout", "Check SSID or password");
         finish_boot_network_session(awake_lock);
         vTaskDelay(pdMS_TO_TICKS(kBootScreenShortDelayMs));

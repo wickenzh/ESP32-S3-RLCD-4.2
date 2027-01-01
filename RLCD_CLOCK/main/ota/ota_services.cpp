@@ -260,32 +260,45 @@ void ota_reset_status_if_idle()
     ota_runtime_reset_status_if_idle(xTaskGetTickCount(), kOtaStatusIdlePrompt);
 }
 
-void ota_handle_info_key()
+bool ota_cancel_available_update()
+{
+    if (ota_runtime_state_load() != kOtaAvailable) return false;
+    ota_set_status(kOtaIdle, kOtaStatusIdlePrompt);
+    return true;
+}
+
+bool ota_confirm_available_update()
 {
     ota_reset_status_if_idle();
+    if (ota_runtime_state_load() != kOtaAvailable || !ota_flow_active() ||
+        offline_mode_enabled_load()) return false;
+    keep_ota_settings_panel_visible();
+    ota_set_download_status(kOtaStatusInstallingUpdate, 0, -1);
+    return set_ota_event_bit(kOtaInstallBit, "install");
+}
+
+void ota_handle_info_key()
+{
+    if (ota_runtime_state_load() == kOtaAvailable) {
+        (void)ota_confirm_available_update();
+        return;
+    }
+    ota_request_update_check();
+}
+
+void ota_request_update_check()
+{
+    ota_reset_status_if_idle();
+    if (ota_flow_active()) return;
     if (offline_mode_enabled_load()) {
         keep_ota_settings_panel_visible();
         ota_set_failed_status(kOtaStatusOfflineMode, kOtaOfflineHoldMs);
         return;
     }
-    int ota_state = ota_runtime_state_load();
-    if (ota_state == kOtaChecking || ota_state == kOtaUpdating) {
-        return;
-    }
     keep_ota_settings_panel_visible();
-    if (ota_state == kOtaAvailable) {
-        if (!set_ota_event_bit(kOtaInstallBit, "install")) {
-            return;
-        }
-        ota_set_download_status(kOtaStatusInstallingUpdate, 0, -1);
-        info_page_hold_until_store(0);
-        return;
-    }
-    if (!set_ota_event_bit(kOtaCheckBit, "check")) {
-        return;
-    }
+    // Publish before waking the other core so a fast result cannot be overwritten.
     ota_set_status(kOtaChecking, kOtaStatusCheckingUpdate);
-    info_page_hold_until_store(0);
+    (void)set_ota_event_bit(kOtaCheckBit, "check");
 }
 
 void ota_mark_running_app_valid()
@@ -441,7 +454,7 @@ static OtaInstallAttemptResult stream_ota_image(
     for (;;) {
         wdt.reset();
         int64_t now_us = esp_timer_get_time();
-        if (now_us - started_us >
+        if (now_us - started_us >=
             static_cast<int64_t>(kOtaMaxDownloadMs) * kOtaUsPerMs) {
             ESP_LOGW(TAG, OTA_DOWNLOAD_TIMEOUT_FORMAT, total);
             return OtaInstallAttemptResult::kRetryBackupSource;
@@ -450,6 +463,10 @@ static OtaInstallAttemptResult stream_ota_image(
                                         reinterpret_cast<char *>(buffer.data()),
                                         static_cast<int>(buffer.size()));
         wdt.reset();
+        if (esp_timer_get_time() - started_us >= int64_t{kOtaMaxDownloadMs} * kOtaUsPerMs) {
+            ESP_LOGW(TAG, OTA_DOWNLOAD_TIMEOUT_FORMAT, total);
+            return OtaInstallAttemptResult::kRetryBackupSource;
+        }
         if (read < 0) {
             if (esp_timer_get_time() - last_progress_us >
                 static_cast<int64_t>(kOtaNoProgressTimeoutMs) * kOtaUsPerMs) {
@@ -546,13 +563,17 @@ static OtaInstallAttemptResult download_and_apply_ota(
         return OtaInstallAttemptResult::kTerminalFailure;
     }
 
+    int64_t started_us = esp_timer_get_time();
+    OtaTaskWatchdogGuard wdt;
+    if (!http_session.begin_stream(wdt, started_us)) {
+        ota_set_failed_status(kOtaStatusDownloadFailed);
+        return OtaInstallAttemptResult::kRetryBackupSource;
+    }
     mbedtls_sha256_context sha_ctx;
     mbedtls_sha256_init(&sha_ctx);
     mbedtls_sha256_starts(&sha_ctx, 0);
 
     int total = 0;
-    int64_t started_us = esp_timer_get_time();
-    OtaTaskWatchdogGuard wdt;
     OtaInstallAttemptResult stream_result =
         stream_ota_image(client,
                          ota_writer.handle(),

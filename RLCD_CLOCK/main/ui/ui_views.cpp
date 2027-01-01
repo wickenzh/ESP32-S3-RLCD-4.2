@@ -286,6 +286,7 @@ void ui_task(void *)
         const bool lvgl_locked = Lvgl_lock(kUiLvglLockTimeoutMs);
         if (lvgl_locked) {
             lvgl_lock_failures = 0;
+            if (!reveal.active()) retry_failed_display_columns();
             bool refresh_now = false;
             bool start_reveal = false;
             const bool interrupted = reveal.active() &&
@@ -579,7 +580,9 @@ void ui_task(void *)
                             pdMS_TO_TICKS(kOtaStatusMinIntervalMs)));
                     Lvgl_unlock();
                     if (!touch_blocked && visible_auxiliary_page == VisibleAuxiliaryPage::kSettings) {
-                        input_set_touch_surface(TouchSurface::Settings);
+                        input_set_touch_surface(ota_timing.state == kOtaAvailable
+                                                    ? TouchSurface::OtaConfirm
+                                                    : TouchSurface::Settings);
                     }
                     (void)ulTaskNotifyTake(pdTRUE, settings_wait);
                     continue;

@@ -2,6 +2,8 @@
 #include "ui_settings_ota_panel.h"
 
 #include "app_metadata.h"
+#include "input_tasks.h"
+#include "ui_settings_layout.h"
 #include "ota_runtime_state.h"
 #include "ui_page_state.h"
 #include "ui_text_format.h"
@@ -104,7 +106,7 @@ void build_settings_ota_panel(lv_obj_t *screen, int panel_x, int panel_width)
     }
     s_settings_ota_hint_label = make_centered_label(screen,
                                                     panel_x,
-                                                    218,
+                                                    ui_settings_layout::kOtaInstallHintY,
                                                     panel_width,
                                                     20,
                                                     "",
@@ -142,7 +144,8 @@ bool update_settings_ota_panel(bool visible, const OtaRuntimeSnapshot &ota)
             ui_text::copy(ota_hint, sizeof(ota_hint), kSettingsOtaHintDownloading);
         } else if (ota.state == kOtaAvailable) {
             ui_text::copy(ota_line, sizeof(ota_line), ota.status);
-            ui_text::copy(ota_hint, sizeof(ota_hint), kSettingsOtaHintInstall);
+            ui_text::copy(ota_hint, sizeof(ota_hint),
+                          input_touch_enabled() ? "点此安装更新 或 BOOT" : kSettingsOtaHintInstall);
         } else if (ota.state == kOtaChecking) {
             ui_text::copy(ota_line, sizeof(ota_line), ota.status);
             ui_text::copy(ota_hint, sizeof(ota_hint), kSettingsOtaHintChecking);
@@ -153,14 +156,16 @@ bool update_settings_ota_panel(bool visible, const OtaRuntimeSnapshot &ota)
             ui_text::copy(ota_hint, sizeof(ota_hint), kSettingsOtaHintRebooting);
         } else if (ota.state == kOtaFailed || ota.state == kOtaNoUpdate) {
             ui_text::copy(ota_line, sizeof(ota_line), ota.status);
-            ui_text::copy(ota_hint, sizeof(ota_hint), kSettingsOtaHintRetry);
+            ui_text::copy(ota_hint, sizeof(ota_hint),
+                          input_touch_enabled() ? "点击检查更新 或 BOOT" : kSettingsOtaHintRetry);
         } else {
             ui_text::format_or_fallback(ota_line,
                                         sizeof(ota_line),
                                         kSettingsOtaLinePlaceholder,
                                         kSettingsOtaCurrentVersionFormat,
                                         APP_VERSION);
-            ui_text::copy(ota_hint, sizeof(ota_hint), kSettingsOtaHintCheck);
+            ui_text::copy(ota_hint, sizeof(ota_hint),
+                          input_touch_enabled() ? "点击检查更新 或 BOOT" : kSettingsOtaHintCheck);
         }
     }
     changed |= set_label_text_if_changed(s_settings_ota_status_label, ota_line);
@@ -174,6 +179,12 @@ bool update_settings_ota_panel(bool visible, const OtaRuntimeSnapshot &ota)
         changed |= set_obj_visible(s_settings_ota_bar_fill, show_progress);
     }
     return changed;
+}
+
+bool settings_ota_hint_visible()
+{
+    return s_settings_ota_status_label && s_settings_ota_hint_label &&
+           !lv_obj_has_flag(s_settings_ota_hint_label, LV_OBJ_FLAG_HIDDEN);
 }
 
 void clear_settings_ota_panel_object_refs()

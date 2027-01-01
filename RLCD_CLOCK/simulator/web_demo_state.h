@@ -19,6 +19,18 @@ struct WebDemoState {
     bool pomodoro_completed = false;
     std::array<int, kWorkPageCount> order{{0,1,2,3,4,5,6,7}};
     uint8_t enabled = 255;
+    static constexpr uint8_t local_pages = (1u << kWorkPageFlipClock) |
+        (1u << kWorkPageCalendar) | (1u << kWorkPageHistory);
+    void enter_offline() {
+        enabled &= local_pages;
+        if (!enabled) {
+            for (int id : order) if (local_pages & (1u << id)) {
+                enabled = 1u << id;
+                break;
+            }
+        }
+        if (!(enabled & (1u << page))) page = ordered_page(0);
+    }
     bool dirty = true, confirming = false, pending = false;
     double last_input = 0, feedback_until = 0, complete_at = 0, operation_started = 0, return_block = 0;
     double pomodoro_until = 0;
@@ -83,7 +95,7 @@ struct WebDemoState {
         if(scene==Pages) {
             const uint8_t mask=static_cast<uint8_t>(enabled^(1<<selection));
             if(mask==0 || mask==(1<<kWorkPageXiaozhiAI)) {message("至少保留一个非小智页面",now);return;}
-            if(offline && (selection==0||selection==2||selection==6||selection==7) && !(enabled&(1<<selection))) {message("当前处于离线模式",now);return;}
+            if(offline && !(local_pages & (1u << selection))) {message("当前处于离线模式",now);return;}
             enabled=mask; if(!(enabled&(1<<page)))page=ordered_page(0);
             if(ordered_page(0)==kWorkPageXiaozhiAI) {
                 for(int i=1;i<count();++i) {int p=ordered_page(i);if(p!=kWorkPageXiaozhiAI){for(int j=0;j<8;++j)if(order[j]==p){for(int k=0;k<8;++k)if(order[k]==kWorkPageXiaozhiAI){std::swap(order[j],order[k]);break;}break;}break;}}
@@ -122,7 +134,12 @@ struct WebDemoState {
         } else {
             if(selection==0){
                 if(offline&&!confirming){confirming=true;message("再次确认关闭离线模式",now);}
-                else {offline=!offline;confirming=false;message(offline?"离线模式已开启":"离线模式已关闭",now);}
+                else {
+                    offline = !offline;
+                    if (offline) enter_offline();
+                    confirming = false;
+                    message(offline ? "离线模式已开启" : "离线模式已关闭", now);
+                }
             } else if(selection==1){scene=Diagnostics;start_operation("正在网络检测...",now,3000);}
             else if(selection==2){if(!confirming){confirming=true;message("再次按 BOOT 确认",now);}else reset(now);}
             else if(selection==3)scene=Info;

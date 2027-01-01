@@ -18,7 +18,7 @@ assert.match(app, /已取消写入，以免覆盖其它自定义资源/);
 
 const writeStart = app.indexOf('async function writeAssets() {');
 const writeEnd = app.indexOf('async function eraseAssets() {', writeStart);
-const eraseEnd = app.indexOf('async function writeFirmware() {', writeEnd);
+const eraseEnd = app.indexOf('async function writeFirmware(', writeEnd);
 assert(writeStart >= 0 && writeEnd > writeStart && eraseEnd > writeEnd, 'Unable to extract write/erase functions');
 const writeSource = app.slice(writeStart, writeEnd);
 const eraseSource = app.slice(writeEnd, eraseEnd);
@@ -192,7 +192,7 @@ const replacedAll = context.composeIncrementalAssetPack({ empty: false, entries:
 assert.equal(replacedAll.kind, 'replace-all-present-types');
 assert.equal(replacedAll.data, allTypesIncoming);
 
-// Header inspection distinguishes an erased/invalid pack from a truncated read.
+// Only an erased header can safely be treated as an empty partition.
 const erased = new Uint8Array(24).fill(0xFF);
 assert.equal(context.inspectAssetPackageHeader(erased, 0x200000).status, 'empty');
 assert.equal(context.inspectAssetPackageHeader(new Uint8Array(8), 0x200000).status, 'incomplete');
@@ -202,7 +202,12 @@ assert.equal(context.inspectAssetPackageHeader(validHeader, 0x200000).status, 'o
 assert.equal(context.inspectAssetPackageHeader(validHeader, 0x200000).totalSize, incomingCaption.byteLength);
 const tooLarge = Uint8Array.from(validHeader);
 new DataView(tooLarge.buffer).setUint32(12, 0x300000, true);
-assert.equal(context.inspectAssetPackageHeader(tooLarge, 0x200000).status, 'empty');
+assert.equal(context.inspectAssetPackageHeader(tooLarge, 0x200000).status, 'invalid');
+assert.equal(context.inspectAssetPackageHeader(new Uint8Array(24), 0x200000).status, 'invalid');
+const badCrc = Uint8Array.from(incomingCaption);
+badCrc[badCrc.length - 1] ^= 1;
+assert.equal(context.parseAssetPackage(badCrc), undefined);
+assert.match(app, /if \(!parsed\) throw cannotReadDevicePackError\(\);/);
 
 // Restore helper still drops only type 5 and keeps the rest.
 const stripped = context.packageWithoutDailySaying(deviceEntries);

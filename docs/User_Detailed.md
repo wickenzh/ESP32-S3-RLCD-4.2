@@ -41,7 +41,7 @@ The ESP32-S3-Touch-RLCD-4.2B shares its firmware with the original and non-touch
 | Display: page visibility | Tap a page name to toggle it. Keep at least one non-AI page enabled. |
 | Display: page order | Only enabled pages appear. Tap a page to swap it with the next one and save the order. No dragging is needed. |
 | Back | Tap the Settings title to exit. In either page management view, it takes you back to Display first. In System Info and Network Diagnostics, tap the title or the return area at the bottom. |
-| System | Tap Check for updates to select it, press BOOT to check, then press BOOT again to install an available update. Tapping Factory reset opens a prompt; only BOOT confirms the reset. |
+| System | Tap Check for updates to start. Tap the separate install prompt below to confirm, or the title to cancel. Repeating the first tap never installs an update. On v1.7.0 use BOOT. Tapping Factory reset opens a prompt; only BOOT confirms the reset. |
 
 Swipes have a short horizontal transition. Button presses switch pages immediately. Tap targets extend beyond the outlines but exclude the center divider. Lift your finger between gestures. Wait for sync or updates to finish. Touch is suspended during setup and in low-battery mode. Buttons take priority and remain available if repeated read errors disable touch. Restart to detect the controller again.
 
@@ -109,7 +109,7 @@ A plain request to close or leave AI is not the same as cancelling an alarm or f
 
 ## 7. OTA and serial flashing
 
-Open System settings, choose update checking, and press BOOT. When an update is found, confirm within 60 seconds. Download progress includes percentage, speed, and a bar. A verified update reboots automatically. Offline mode, low battery, setup, or an existing update blocks OTA.
+In System, tap Check for updates or press BOOT. If a newer version is available, tap the install prompt below or press BOOT again within 60 seconds. Download progress includes percentage, speed, and a bar. A verified update reboots automatically. Offline mode, low battery, setup, or an existing update blocks OTA.
 
 GitHub OTA is the default primary source and Gitee OTA is the backup. Custom-server priority remains supported. A newly announced version may not be visible until building and mirror synchronization finish. Identical filenames do not imply identical hashes.
 
@@ -130,7 +130,7 @@ Translation covers web-tool buttons, descriptions and application status. Firmwa
 
 The browser tool prepares GIFs and image galleries, previews pages, checks and flashes firmware, and reads logs. Asset conversion and configuration generation run locally; loading the site and downloading firmware still use the network. The preview is not a full hardware simulator. The web UI supports narrow-screen viewing and stacks the simulator vertically; asset writing, firmware flashing and serial operations still require desktop Chrome/Edge with Web Serial.
 
-The Firmware page defaults to Online full installation using the latest stable merged firmware. For a first install or partition migration, connect the device and verify an ESP32-S3 chip and known Flash capacity before confirming the overwrite of firmware, partitions and assets; a blank or invalid partition table does not block a full install. To preserve settings or custom assets, cancel and use Advanced firmware flashing with a valid partition table and an App update. Verification failures never write, and completion does not navigate automatically. Phones can browse but cannot perform serial installation.
+The Firmware page defaults to Online full installation using the latest stable merged firmware. For a first install or partition migration, connect the device and verify an ESP32-S3 chip and known Flash capacity before confirming the overwrite of firmware, partitions and assets; a blank or invalid partition table does not block a full install. To preserve settings or custom assets, cancel full installation and use on-device OTA if the partition layout is compatible. Studio has no App-only installer. If the write succeeds but automatic reset fails, briefly press RST instead of flashing again. Verification failures never write, and completion does not navigate automatically. Phones can browse but cannot perform serial installation.
 
 Quick configuration generates a link to the device's save endpoint. Connect to the device hotspot first. Opening the link submits settings rather than merely prefilling a form. It contains plaintext credentials and must be treated like a password.
 
@@ -154,6 +154,7 @@ Factory reset requires confirmation and clears Wi-Fi, weather Key/Host, manual c
 | --- | --- |
 | Hotspot connected but no portal | Stay connected and open the local address manually |
 | Weather waiting for data | Key, Host, permissions, city, network; allow delayed retries |
+| NVS warning on startup | Restart once. If it persists, back up NVS and check firmware compatibility before recovery. Avoid a full install or erase. |
 | Weather appears old | Cached data may remain after a failed update |
 | AI unavailable or slow to prepare | Network, binding, and resource release; avoid rapid repeated entry |
 | Incorrect image or temperature unit | Firmware/resource versions; capture the affected page |

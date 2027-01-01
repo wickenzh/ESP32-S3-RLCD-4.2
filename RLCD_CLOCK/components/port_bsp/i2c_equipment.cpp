@@ -303,27 +303,17 @@ void Rtc_Setup(I2cMasterBus *i2cbus,uint8_t dev_addr) {
     }
 }
 
-void Rtc_SetTime(uint16_t year,uint8_t month,uint8_t day,uint8_t hour,uint8_t minute,uint8_t second) {
-    if (!s_rtc_ready) {
-        return;
-    }
-    rtc.setDateTime(year, month, day, hour, minute, second);
+bool Rtc_SetTime(uint16_t year,uint8_t month,uint8_t day,uint8_t hour,uint8_t minute,uint8_t second) {
+    if (!s_rtc_ready || year < 2000 || year > 2099) return false;
+    uint8_t fields[] = {rtc.DEC2BCD(second), rtc.DEC2BCD(minute), rtc.DEC2BCD(hour),
+                        rtc.DEC2BCD(day), static_cast<uint8_t>(rtc.getDayOfWeek(day, month, year)),
+                        rtc.DEC2BCD(month), rtc.DEC2BCD(year % 100)};
+    return I2cDevCallback(0x51, rtc_registers::kSeconds, fields, sizeof(fields), true, true);
 }
 
-void Rtc_GetTime(rtcTimeStruct_t *time) {
-    if (!time) {
-        return;
-    }
-    *time = {};
-    if (!s_rtc_ready) {
-        return;
-    }
-    RTC_DateTime  datetime = rtc.getDateTime();
-    time->year              = datetime.getYear();
-    time->month             = datetime.getMonth();
-    time->day               = datetime.getDay();
-    time->hour              = datetime.getHour();
-    time->minute            = datetime.getMinute();
-    time->second            = datetime.getSecond();
-    time->week              = datetime.getWeek();
+bool Rtc_GetTime(rtcTimeStruct_t *time) {
+    if (!time) return false;
+    return rtc_registers::read_time([](uint8_t reg, uint8_t *bytes, size_t length) {
+        return s_rtc_ready && I2cDevCallback(0x51, reg, bytes, length, true, false);
+    }, *time);
 }

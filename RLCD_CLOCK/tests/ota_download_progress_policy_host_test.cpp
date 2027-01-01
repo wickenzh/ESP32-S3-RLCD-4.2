@@ -1,10 +1,21 @@
 // 验证 OTA 下载进度、诊断节点和状态刷新窗口的纯规则。
 #include "ota_download_progress_policy.h"
+#include "ota_download_policy.h"
 
 #include <assert.h>
 
 int main()
 {
+    constexpr int64_t start = 123456789;
+    static_assert(ota_read_progress(start + 2000000, start, start, 0) == OtaReadAction::Wait);
+    static_assert(ota_read_progress(start + 999999, start, start, 50) == OtaReadAction::Wait);
+    static_assert(ota_read_progress(start + 600000000, start, start, 100) == OtaReadAction::Expired);
+    int64_t last = start;
+    for (int i = 1; i <= 12; ++i) {
+        const auto now = start + i * 2000000;
+        assert(ota_read_progress(now, start, last, 256) == OtaReadAction::Feed);
+        last = now;
+    }
     assert(ota_download_progress_percent(0, 100) == 0);
     assert(ota_download_progress_percent(25, 100) == 25);
     assert(ota_download_progress_percent(150, 100) == 100);

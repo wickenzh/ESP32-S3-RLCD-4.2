@@ -2,6 +2,7 @@
 #pragma once
 
 #include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 
 inline constexpr int kOtaHttpTimeoutMs = 8 * 1000;
@@ -11,6 +12,16 @@ inline constexpr int kOtaStatusMinIntervalMs = 3 * 1000;
 inline constexpr int kOtaAvailableConfirmTimeoutMs = 60 * 1000;
 inline constexpr int kOtaDownloadBufferSize = 4096;
 inline constexpr int kOtaChunkDelayMs = 25;
+// The HTTP client can perform several transport reads for a single application read.
+inline constexpr int kOtaStreamReadTimeoutMs = 3000;
+enum class OtaReadAction { Wait, Feed, Expired };
+constexpr OtaReadAction ota_read_progress(int64_t now, int64_t started, int64_t last_feed,
+                                          int data_len)
+{
+    if (now - started >= int64_t{kOtaMaxDownloadMs} * 1000) return OtaReadAction::Expired;
+    if (data_len > 0 && now - last_feed >= 1000000) return OtaReadAction::Feed;
+    return OtaReadAction::Wait;
+}
 
 enum class OtaInstallAttemptResult {
     kSucceeded,

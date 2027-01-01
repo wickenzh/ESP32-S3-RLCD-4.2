@@ -22,7 +22,7 @@ Settings close after about 30 idle seconds. The firmware UI is primarily in Simp
 
 ## Monochrome touch model
 
-Starting with v1.7.0, the ESP32-S3-Touch-RLCD-4.2B uses the same firmware as the non-touch boards. Swipe left to cycle through pages or right to open Settings. Tap a category on the left, then an option on the right. Tap the title to go back. Both buttons still work. Use **BOOT** to check for or install updates and to confirm a factory reset. The three-color Touch 4.2C is not supported.
+Starting with v1.7.0, the ESP32-S3-Touch-RLCD-4.2B uses the same firmware as the non-touch boards. Swipe left to cycle through pages or right to open Settings. Tap a category on the left, then an option on the right. Tap the title to go back. Both buttons still work. Factory reset still requires **BOOT** confirmation. The three-color Touch 4.2C is not supported.
 
 ## Everyday use
 
@@ -34,10 +34,10 @@ AI tools can set a one-shot alarm, focus timer, and weather city. Check the on-s
 
 ## Updates, assets, and help
 
-- In System settings, check for updates with BOOT, then confirm an available update within 60 seconds.
+- In System, tap Check for updates. If an update is available, tap the install prompt below within 60 seconds, or tap the title to cancel. BOOT also works for both steps and is required on v1.7.0.
 - Use [WeatherClock Studio](https://wickenzh.github.io/ESP32-S3-RLCD-4.2/) on a desktop browser for assets, previews, flashing, and logs.
 - The web UI supports narrow-screen viewing and stacks the simulator vertically. Asset writing, firmware flashing and serial operations still require desktop Chrome/Edge with Web Serial.
-- The Firmware page defaults to Online full installation. For a first install or partition migration, connect the device and verify its chip and Flash capacity before confirming the overwrite of firmware, partitions and assets. Use Advanced firmware flashing with an App update to preserve device settings or custom assets. Phones can browse but cannot perform serial installation.
+- The Firmware page defaults to Online full installation. For a first install or partition migration, connect the device and verify its chip and Flash capacity before confirming the overwrite of firmware, partitions and assets. To keep settings and custom assets, cancel full installation and use on-device OTA if the partition layout is compatible. Phones can browse but cannot perform serial installation.
 - The top-right language selector supports English, Japanese, Simplified Chinese and Traditional Chinese (Taiwan). Your choice is remembered; firmware screens and the Wi-Fi setup demo keep their original language.
 - Missing weather: check Key, Host, permissions, and network. Cached values are not proof of a successful refresh.
 - The Wi-Fi icon shows radio activity. Battery and charging indicators are estimates; USB connection does not mean continuous charging.

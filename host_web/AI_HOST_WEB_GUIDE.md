@@ -2,7 +2,7 @@
 
 This document is for future AI agents or developers taking over `host_web/`.
 
-Current maintenance baseline: firmware v1.6.23, Host Web v1.0.12 and cache v90.
+Current maintenance baseline: firmware v1.7.0, Host Web v1.0.12 and local cache v91.
 Read version fields rather than relying on historical paragraphs below. The
 current private checkout also has a Chinese maintenance entry at repository-root
 MAINTENANCE_START_HERE.md; that internal handoff is not part of the public export.
@@ -12,7 +12,7 @@ not chip. Successful firmware inspection retains its loader and transport for
 online installation; cancel, tab departure and installation completion release
 the session. Failed inspection and resource inspection reset before disconnect.
 Preserve original installation errors. Do not reload on worker updates during
-firmware sessions. Advanced flashing is no longer exposed; its legacy DOM state
+firmware sessions, asset writes or unsaved setup. Only the confirmed device, live session and verified merged image may be written. Recheck the asset partition and board identity on each reconnect. Advanced flashing is no longer exposed; its legacy DOM state
 is inert in firmwareInternalState, retained only for shared helper compatibility.
 
 The visible Host Web function version is `HOST_WEB_VERSION` in `app.js`,
@@ -204,7 +204,7 @@ Supported entry types:
   - `index`, `width`, `height`, `frame_count`, and `bytes_per_row` are `0`.
   - When present, firmware shows this fixed caption and skips the daily API refresh until a later restore write removes the entry.
 
-Serial writes merge with the on-device WCA1 pack by type: types in the new pack replace existing entries of that type, and types not in the new pack are kept. "Restore API text" stays enabled, generates a pack that omits type 5, and the write drops only type 5 from the device pack. If the device has no valid pack, the generated pack is written as-is. If the device pack cannot be read, the write is cancelled. Clearing the assets partition remains a full wipe. Downloaded BIN files stay the unmerged generated pack. The caption field stays on one line and must not wrap or jump the layout on page load.
+Serial writes merge with the on-device WCA1 pack by type: types in the new pack replace existing entries of that type, and types not in the new pack are kept. "Restore API text" stays enabled, generates a pack that omits type 5, and the write drops only type 5 from the device pack. Only a fully erased header permits a fresh write. Unreadable or corrupt packs abort the merge. Clear invalidates the first 4 KiB; it is not secure erasure. Downloaded BIN files stay the unmerged generated pack. The caption field stays on one line and must not wrap or jump the layout on page load.
 
 The browser app builds the header, entry table, payload, header CRC32, payload CRC32, and per-entry CRC32 in `host_web/app.js`.
 

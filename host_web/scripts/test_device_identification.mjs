@@ -36,6 +36,7 @@ for (const failure of ['', 'flash', 'connect']) {
     findOtaPartition() {}, updateFirmwareWriteButton() {}, updateFirmwareInstallSummary() {}, hintNextStep() {},
     resetDeviceAfterFlash: async () => { events.push('reset'); },
     closeFirmwareSession: async () => {},
+    resetFirmwareDeviceState() {}, inspectionEpoch: 0,
     firmwareInstallBusy: false,
     PARTITION_TABLE_OFFSET: 0x8000, PARTITION_TABLE_SIZE: 4096
   });
@@ -73,6 +74,7 @@ const summaryContext = vm.createContext({
   firmwareSession: {},
   firmwareChipVerified: true,
   firmwareInstallBusy: false,
+  deviceBusy: false, firmwareInstallSnapshot: undefined,
   remoteFirmwareManifest: { version: 'v1.0.11', notes: 'fixture' },
   describePort: () => 'USB test',
   formatBytes: String,

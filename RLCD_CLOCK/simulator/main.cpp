@@ -44,7 +44,7 @@ static time_t g_web_time = 0;
 #else
 static constexpr int kWindowScale = 2;
 #endif
-static const char *APP_VERSION = "v1.7.0";
+static const char *APP_VERSION = "v1.7.1";
 
 static SdlPreviewBackend g_sdl_preview(kDisplayWidth, kDisplayHeight);
 static sdl_preview_progress::Canvas g_work_page_day_progress;
@@ -370,7 +370,7 @@ static void apply_screenshot_preview_state(const char *preview_mode,
     if (selection.alternate_work_page()) {
             // Alternate work pages are already built above.
     } else if (sdl_preview_mode::is_settings(preview_mode)) {
-        build_settings_preview_page(preview_mode);
+        build_settings_preview_page(preview_mode, APP_VERSION);
     } else if (sdl_preview_mode::is(preview_mode, "setup")) {
         g_clock.show_setup_status();
     } else if (sdl_preview_mode::is(preview_mode, "alert")) {
@@ -538,6 +538,7 @@ EMSCRIPTEN_KEEPALIVE void demo_key(int key, int held) {
 }
 EMSCRIPTEN_KEEPALIVE void demo_reset() {g_demo.reset(g_demo_now);render_web_demo();}
 EMSCRIPTEN_KEEPALIVE void demo_scene(int scene) {
+    if (g_demo.offline && ((scene >= 20 && scene <= 24) || scene == 30 || scene == 31)) return;
     if(scene>=0&&scene<8){if(g_demo.enabled&(1<<scene)){g_demo.work(g_demo_now);g_demo.page=scene;}}
     else if(scene==8)g_demo.settings(g_demo_now);
     else if(scene>=9&&scene<=15){

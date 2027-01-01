@@ -28,7 +28,7 @@ export const staticMessages = [
 ['在线固件加载失败','線上韌體載入失敗','オンラインファームウェア読込失敗','Online firmware unavailable'],
 ['等待固件清单','等待韌體清單','ファームウェア一覧待ち','Waiting for firmware list'],
 ['请确认完整安装','請確認完整安裝','完全インストールの確認','Confirm full installation'],
-['这会覆盖固件、分区表和设备资源。确认后将下载、校验并写入最新 merged 固件。','這會覆蓋韌體、分割表與裝置素材。確認後會下載、驗證並寫入最新 merged 韌體。','ファームウェア、パーティション表、デバイス素材を上書きします。確認後に最新版統合ファームウェアを取得・検証・書き込みします。','This overwrites firmware, the partition table and device assets. After confirmation, the latest merged firmware will be downloaded, verified and written.'],
+['完整安装将覆盖固件和分区表，可能清除 Wi-Fi、天气设置和自定义资源。需保留数据时，请取消并在设备上使用 OTA。','完整安裝會覆蓋韌體及分割表，可能清除 Wi-Fi、天氣設定及自訂素材。若要保留資料，請取消並改用裝置上的 OTA 更新。','完全インストールではファームウェアとパーティション表が上書きされ、Wi-Fi、天気設定、自作素材が消える場合があります。残す場合はキャンセルし、本体の OTA 更新を使ってください。','A full install overwrites the firmware and partition table and may erase Wi-Fi, weather settings and custom assets. To keep your data, cancel and use on-device OTA.'],
 ['我已了解并继续','我已了解並繼續','理解して続行','I understand and continue'],
 ['取消安装','取消安裝','インストールをキャンセル','Cancel installation'],
 ['取消','取消','キャンセル','Cancel'],

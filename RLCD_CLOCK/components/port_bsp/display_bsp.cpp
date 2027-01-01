@@ -399,9 +399,14 @@ void DisplayPort::RLCD_ColorClear(uint8_t color) {
     memset(DispBuffer, color, DisplayLen);
 }
 
-void DisplayPort::RLCD_Display() {
-    if (!ready_ || !DispBuffer) {
-        return;
+bool DisplayPort::RLCD_BufferWritable() {
+    if (pending_color_) pending_color_ = !RLCD_WaitForPendingColorTransfers();
+    return !pending_color_;
+}
+
+bool DisplayPort::RLCD_Display() {
+    if (!ready_ || !DispBuffer || !RLCD_BufferWritable()) {
+        return false;
     }
     if (!RLCD_SendCommand(0x2A) ||     // Column Address Set
         !RLCD_SendData(0x12) ||
@@ -410,18 +415,16 @@ void DisplayPort::RLCD_Display() {
         !RLCD_SendData(0x00) ||
         !RLCD_SendData(0xC7) ||
         !RLCD_SendCommand(0x2c)) {     // Memory Write
-        return;
+        return false;
     }
 
-	if (!RLCD_Sendbuffera(DispBuffer,DisplayLen)) {
-        return;
-    }
+    return RLCD_Sendbuffera(DispBuffer, DisplayLen);
 }
 
-void DisplayPort::RLCD_DisplayXRange(uint16_t x1, uint16_t x2) {
+bool DisplayPort::RLCD_DisplayXRange(uint16_t x1, uint16_t x2) {
     if (!ready_ || !DispBuffer || x1 >= (uint16_t)width_ ||
-        x2 >= (uint16_t)width_ || x1 > x2) {
-        return;
+        x2 >= (uint16_t)width_ || x1 > x2 || !RLCD_BufferWritable()) {
+        return false;
     }
     uint16_t start_pair = x1 >> 1;
     uint16_t end_pair = x2 >> 1;
@@ -436,12 +439,10 @@ void DisplayPort::RLCD_DisplayXRange(uint16_t x1, uint16_t x2) {
         !RLCD_SendData(start_pair & 0xFF) ||
         !RLCD_SendData(end_pair & 0xFF) ||
         !RLCD_SendCommand(0x2c)) {
-        return;
+        return false;
     }
 
-	if (!RLCD_Sendbuffera(DispBuffer + offset, len)) {
-        return;
-    }
+    return RLCD_Sendbuffera(DispBuffer + offset, len);
 }
 
 void DisplayPort::RLCD_Reset(void) {
@@ -535,6 +536,7 @@ bool DisplayPort::RLCD_Sendbuffera(uint8_t *Data, int len) {
         offset += chunk;
     }
     bool queue_drained = RLCD_WaitForPendingColorTransfers();
+    pending_color_ = !queue_drained;
     return all_chunks_queued && queue_drained;
 }
 

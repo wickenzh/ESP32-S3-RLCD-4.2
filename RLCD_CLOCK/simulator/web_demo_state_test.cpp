@@ -5,6 +5,22 @@
 int main() {
     WebDemoState s;
     s.settings(0);
+    s.primary = kSettingsPrimarySystem;
+    s.secondary = true;
+    s.press(0, false, 1);
+    assert(s.offline && s.enabled == 0x38 && s.page == kWorkPageFlipClock);
+    s.next_page();
+    assert(s.page == kWorkPageCalendar);
+    s.scene = WebDemoState::Pages;
+    s.selection = kWorkPageGallery;
+    s.press(0, false, 2);
+    assert(s.enabled == 0x38);
+    s.enabled = 1;
+    std::swap(s.order[3], s.order[5]);
+    s.enter_offline();
+    assert(s.enabled == (1u << kWorkPageHistory) && s.page == kWorkPageHistory);
+    s.reset(0);
+    s.settings(0);
     s.primary=kSettingsPrimaryDisplay;
     s.press(0,false,1);
     for(int i=0;i<kDisplaySettingsAlertFlashItem;++i) s.press(1,false,2+i);

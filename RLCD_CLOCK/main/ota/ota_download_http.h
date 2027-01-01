@@ -6,6 +6,9 @@
 #include <esp_http_client.h>
 
 #include <cstddef>
+#include <cstdint>
+
+class OtaTaskWatchdogGuard;
 
 class OtaDownloadHttpSession {
 public:
@@ -16,6 +19,7 @@ public:
     OtaDownloadHttpSession &operator=(const OtaDownloadHttpSession &) = delete;
 
     bool open(const char *url);
+    bool begin_stream(OtaTaskWatchdogGuard &wdt, int64_t started_us);
     void close();
 
     esp_http_client_handle_t handle() const
@@ -34,6 +38,9 @@ private:
     static constexpr size_t kRedirectUrlCapacity = 1024;
     esp_http_client_handle_t client_ = nullptr;
     bool opened_ = false;
+    OtaTaskWatchdogGuard *stream_watchdog_ = nullptr;
+    int64_t started_us_ = 0;
+    int64_t last_feed_us_ = 0;
     bool redirect_location_seen_ = false;
     bool redirect_location_invalid_ = false;
     int content_length_ = 0;

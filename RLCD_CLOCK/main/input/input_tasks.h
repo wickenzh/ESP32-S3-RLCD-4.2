@@ -3,7 +3,8 @@
 
 void button_task(void *);
 
-enum class TouchSurface { Disabled, Work, Settings, Info, Diagnostics };
+enum class TouchSurface { Disabled, Work, Settings, Info, Diagnostics, OtaConfirm };
+bool input_touch_enabled();
 struct SettingsTap {
     int x;
     int y;

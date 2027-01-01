@@ -3,7 +3,7 @@
 
 struct SettingsNavigationSnapshot;
 struct SettingsHit {
-    enum Kind { None, Back, Primary, Secondary } kind = None;
+    enum Kind { None, Back, Primary, Secondary, Install } kind = None;
     int index = -1;
 };
 

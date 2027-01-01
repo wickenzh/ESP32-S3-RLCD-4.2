@@ -8,6 +8,8 @@
 #include "ota_runtime_state.h"
 #include "runtime_health.h"
 #include "ui_display_diag_policy.h"
+#include "ui_display_retry.h"
+#include "ui_task_notify.h"
 
 #include <esp_attr.h>
 #include <esp_log.h>
@@ -127,6 +129,12 @@ static_assert(bridged_flush_ranges_merge_once(),
 
 // Shared with the synchronous flush callback only while holding the LVGL lock.
 bool s_staging_swipe = false;
+DisplayRetry s_retry;
+
+void defer_columns(int left, int right)
+{
+    if (s_retry.failed(left, right)) notify_ui_task();
+}
 
 DisplayPort &panel()
 {
@@ -139,13 +147,27 @@ void send_partial_ranges(DisplayPort &display, DisplayFlushRuntimeState &runtime
     runtime.partial_ranges += runtime.range_count;
     const int64_t started = esp_timer_get_time();
     for (int i = 0; i < runtime.range_count; ++i) {
-        display.RLCD_DisplayXRange(runtime.ranges[i].x1, runtime.ranges[i].x2);
+        if (!display.RLCD_DisplayXRange(runtime.ranges[i].x1, runtime.ranges[i].x2)) {
+            defer_columns(runtime.ranges[i].x1, runtime.ranges[i].x2);
+        }
     }
     const uint32_t transfer_us = static_cast<uint32_t>(esp_timer_get_time() - started);
     runtime.partial_transfer_us += transfer_us;
-    runtime_health_record_display_flush(false, transfer_us);
+    if (!s_retry.failed_this_frame) runtime_health_record_display_flush(false, transfer_us);
 }
 } // namespace
+
+void retry_failed_display_columns()
+{
+    int first, last;
+    if (s_retry.right < s_retry.left || ota_runtime_flags_load().reboot_pending ||
+        !s_retry.take(first, last)) return;
+    const lv_area_t area = {static_cast<lv_coord_t>(first), 0,
+                            static_cast<lv_coord_t>(last), kDisplayHeight - 1};
+    lv_obj_invalidate_area(lv_scr_act(), &area);
+    lv_refr_now(nullptr);
+    s_retry.finish();
+}
 
 void stage_swipe_frame()
 {
@@ -164,6 +186,7 @@ void send_swipe_columns(int left, int right)
     runtime.range_count = 1;
     send_partial_ranges(panel(), runtime);
     runtime.range_count = 0;
+    s_retry.finish();
 }
 
 void flush_callback(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color_map)
@@ -206,7 +229,9 @@ void flush_callback(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color
         }
     }
 
-    if (touches_visible_area) {
+    if (touches_visible_area && !display.RLCD_BufferWritable()) {
+        defer_columns(clipped_x1, clipped_x2);
+    } else if (touches_visible_area) {
         int area_width = area->x2 - area->x1 + 1;
         uint16_t *buffer = (uint16_t *)color_map;
         for (int y = clipped_y1; y <= clipped_y2; ++y) {
@@ -241,11 +266,12 @@ void flush_callback(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color
                 ++runtime.full_covered_wide;
             }
             const int64_t transfer_started_us = esp_timer_get_time();
-            display.RLCD_Display();
+            const bool sent = display.RLCD_Display();
+            if (!sent) defer_columns(0, kDisplayWidth - 1);
             const uint32_t transfer_us = static_cast<uint32_t>(
                 esp_timer_get_time() - transfer_started_us);
             runtime.full_transfer_us += transfer_us;
-            runtime_health_record_display_flush(true, transfer_us);
+            if (!s_retry.failed_this_frame) runtime_health_record_display_flush(true, transfer_us);
         } else if (runtime.range_count > 0) {
             send_partial_ranges(display, runtime);
         }
@@ -297,6 +323,7 @@ void flush_callback(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color
         runtime.range_count = 0;
         runtime.force_full_refresh = false;
         runtime.full_reason_mask = 0;
+        s_retry.finish();
     }
     lv_disp_flush_ready(drv);
 }

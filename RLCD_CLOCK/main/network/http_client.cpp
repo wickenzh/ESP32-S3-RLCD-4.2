@@ -31,9 +31,7 @@ namespace {
 constexpr size_t kGzipHeaderProbeSize = 3;
 constexpr int kHttpStatusOkMin = 200;
 constexpr int kHttpStatusOkMax = 300;
-constexpr size_t kHttpPreviewMaxChars = 120;
 constexpr size_t kCStringTerminatorSize = 1;
-constexpr size_t kHttpPreviewBufferSize = kHttpPreviewMaxChars + kCStringTerminatorSize;
 constexpr const char *kHttpAcceptHeaderName = "Accept";
 constexpr const char *kHttpAcceptHeader = "application/json,text/plain,*/*";
 constexpr const char *kHttpAcceptEncodingHeaderName = "Accept-Encoding";
@@ -97,15 +95,12 @@ static_assert(kHttpStatusOkMin >= 100 && kHttpStatusOkMin < kHttpStatusOkMax,
               "HTTP success lower bound must be a valid status below upper bound");
 static_assert(kHttpStatusOkMax <= 600, "HTTP success upper bound must stay within valid status space");
 static_assert(kCStringTerminatorSize == 1, "C string terminator reservation must be one byte");
-static_assert(kHttpPreviewBufferSize == kHttpPreviewMaxChars + kCStringTerminatorSize,
-              "HTTP preview buffer must include NUL terminator space");
 #define HTTP_TEMP_BUFFER_ALLOC_FAILED_FORMAT "http temp buffer alloc failed len=%u"
 #define HTTP_GZIP_HEADER_INVALID_FORMAT "gzip response header invalid len=%u"
 #define HTTP_GZIP_DECOMPRESS_FAILED_FORMAT "gzip response decompress failed payload_len=%u"
 #define HTTP_GZIP_DECOMPRESSED_FORMAT "gzip response decompressed len=%u"
 #define HTTP_PARSE_EMPTY_RESPONSE_FORMAT "%s parse failed: empty response pointer"
-#define HTTP_PARSE_FAILED_FORMAT "%s parse failed len=%u head=%02x %02x %02x %02x body=%s"
-#define HTTP_GET_FAILED_WITH_BODY_FORMAT "http get failed status=%d err=%s body=%s"
+#define HTTP_PARSE_FAILED_FORMAT "%s parse failed len=%u"
 #define HTTP_GET_FAILED_FORMAT "http get failed status=%d err=%s"
 #define HTTP_RESPONSE_TRUNCATED_FORMAT \
     "http response truncated status=%d content_len=%lld received=%u buffer=%u overflow=%d"
@@ -175,23 +170,6 @@ bool decode_http_body_args_valid(char *out, size_t out_len, const size_t *body_l
 bool http_get_text_args_valid(const char *url, char *out, size_t out_len)
 {
     return cstr_nonempty(url) && app_text::output_buffer_available(out, out_len);
-}
-
-void copy_log_preview(char *out, size_t out_len, const char *text)
-{
-    if (!app_text::output_buffer_available(out, out_len)) {
-        return;
-    }
-    if (!text) {
-        out[0] = '\0';
-        return;
-    }
-    strlcpy(out, text, out_len);
-    for (char *p = out; *p; ++p) {
-        if (*p == '\r' || *p == '\n' || *p == '\t') {
-            *p = ' ';
-        }
-    }
 }
 
 esp_err_t set_http_header_checked(esp_http_client_handle_t client,
@@ -596,13 +574,7 @@ esp_err_t HttpTextSession::get(const char *url,
         break;
     }
     if (err != ESP_OK || !http_status_ok(status)) {
-        if (buffer_.len > 0) {
-            char preview[kHttpPreviewBufferSize] = {};
-            copy_log_preview(preview, sizeof(preview), out);
-            ESP_LOGW(TAG, HTTP_GET_FAILED_WITH_BODY_FORMAT, status, esp_err_to_name(err), preview);
-        } else {
-            ESP_LOGW(TAG, HTTP_GET_FAILED_FORMAT, status, esp_err_to_name(err));
-        }
+        ESP_LOGW(TAG, HTTP_GET_FAILED_FORMAT, status, esp_err_to_name(err));
         const esp_err_t result = err == ESP_OK ? ESP_FAIL : err;
         finish_request_timing(diagnostic_stage,
                               attempt_count,
@@ -705,16 +677,5 @@ void log_response_preview(const char *stage, const char *response)
         ESP_LOGW(TAG, HTTP_PARSE_EMPTY_RESPONSE_FORMAT, label);
         return;
     }
-    char preview[kHttpPreviewBufferSize] = {};
-    copy_log_preview(preview, sizeof(preview), response);
-    size_t response_len = strlen(response);
-    const unsigned char *bytes = (const unsigned char *)response;
-    ESP_LOGW(TAG, HTTP_PARSE_FAILED_FORMAT,
-             label,
-             (unsigned)response_len,
-             response_len > 0 ? bytes[0] : 0,
-             response_len > 1 ? bytes[1] : 0,
-             response_len > 2 ? bytes[2] : 0,
-             response_len > 3 ? bytes[3] : 0,
-             preview);
+    ESP_LOGW(TAG, HTTP_PARSE_FAILED_FORMAT, label, static_cast<unsigned>(strlen(response)));
 }

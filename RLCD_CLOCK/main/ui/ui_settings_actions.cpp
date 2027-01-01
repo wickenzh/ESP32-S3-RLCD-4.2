@@ -558,10 +558,15 @@ void handle_settings_action()
 
 bool handle_settings_tap(int x, int y)
 {
-    if (!settings_page_requested() || is_settings_sync_busy() || ota_flow_active()) return false;
+    if (!settings_page_requested() || is_settings_sync_busy()) return false;
     auto navigation = settings_navigation_snapshot();
     const SettingsHit hit = settings_hit_test(x, y, navigation);
     if (hit.kind == SettingsHit::None) return false;
+    if (hit.kind == SettingsHit::Install) {
+        return ota_confirm_available_update();
+    }
+    if (ota_flow_active() &&
+        (hit.kind != SettingsHit::Back || !ota_cancel_available_update())) return false;
     settings_activity_record(xTaskGetTickCount());
     if (hit.kind == SettingsHit::Back) {
         if (navigation.page_order_mode || navigation.page_toggle_mode) {
@@ -591,11 +596,16 @@ bool handle_settings_tap(int x, int y)
     settings_navigation_store(navigation);
     clear_settings_feedback();
     if (navigation.primary_selection == kSettingsPrimarySystem) {
-        // Software update and factory-reset confirmation require a physical BOOT press.
         if (hit.index == kSystemSettingsOtaItem) {
             reset_settings_confirmation();
+            if (offline_mode_enabled_load()) {
+                set_settings_feedback(kSettingsOfflineEnabledFeedback, kSettingsFeedbackDefaultMs);
+            } else {
+                ota_request_update_check();
+            }
             return true;
         }
+        // Factory reset still requires a physical BOOT press.
         if (hit.index == kSystemSettingsFactoryResetItem &&
             settings_confirmation_pending(SettingsConfirmation::kFactoryReset)) {
             set_settings_feedback(kFactoryResetConfirmFeedback, kSettingsTimeoutMs);

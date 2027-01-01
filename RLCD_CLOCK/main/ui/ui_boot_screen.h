@@ -6,5 +6,6 @@ void request_boot_animation_stop();
 void boot_anim_task(void *);
 void finish_boot_anim_to_last_frame();
 void show_boot_screen();
+void show_storage_recovery_screen(const char *reason);
 void update_boot_screen(int percent, const char *status, const char *detail);
 bool finish_boot_screen();

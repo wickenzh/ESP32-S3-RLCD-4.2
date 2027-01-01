@@ -8,3 +8,4 @@ void flush_callback(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color
 // UI task only, while holding the LVGL lock.
 void stage_swipe_frame();
 void send_swipe_columns(int left, int right);
+void retry_failed_display_columns();

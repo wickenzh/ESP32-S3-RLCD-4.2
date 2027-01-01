@@ -119,7 +119,7 @@ void make_settings_grid_item(lv_obj_t *screen,
 }
 } // namespace
 
-void build_settings_preview_page(const char *mode)
+void build_settings_preview_page(const char *mode, const char *version)
 {
     lv_obj_t *screen = lv_scr_act();
     lv_obj_clean(screen);
@@ -256,12 +256,14 @@ void build_settings_preview_page(const char *mode)
                            settings_layout::kSettingsSecondaryH,
                            "检查更新",
                            false);
+        char version_text[80];
+        std::snprintf(version_text, sizeof(version_text), "当前版本 %s", version);
         lv_obj_t *ota = make_label(screen,
                                    settings_layout::kSettingsSecondaryX,
                                    176,
                                    settings_layout::kSettingsSecondaryW,
                                    22,
-                                   "当前版本 v1.4.52");
+                                   version_text);
         lv_obj_set_style_text_align(ota, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
         lv_obj_t *hint_line = make_label(screen,
                                          settings_layout::kSettingsSecondaryX,

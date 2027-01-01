@@ -3,11 +3,14 @@
 
 #include "app_metadata.h"
 #include "ota_download_policy.h"
+#include "ota_runtime_guards.h"
 #include "ota_validation.h"
 
 #include <esp_crt_bundle.h>
 #include <esp_err.h>
 #include <esp_log.h>
+#include <esp_timer.h>
+#include <sys/socket.h>
 
 #include <cstring>
 #include <strings.h>
@@ -40,14 +43,38 @@ OtaDownloadHttpSession::~OtaDownloadHttpSession()
     close();
 }
 
+bool OtaDownloadHttpSession::begin_stream(OtaTaskWatchdogGuard &wdt, int64_t started_us)
+{
+    if (!opened_ || esp_http_client_set_timeout_ms(client_, kOtaStreamReadTimeoutMs) != ESP_OK)
+        return false;
+    started_us_ = last_feed_us_ = started_us;
+    stream_watchdog_ = &wdt;
+    return true;
+}
+
 esp_err_t OtaDownloadHttpSession::event_handler(esp_http_client_event_t *event)
 {
-    if (!event || event->event_id != HTTP_EVENT_ON_HEADER ||
-        !event->user_data || !event->header_key || !event->header_value) {
-        return ESP_OK;
-    }
+    if (!event || !event->user_data) return ESP_OK;
     OtaDownloadHttpSession *session =
         static_cast<OtaDownloadHttpSession *>(event->user_data);
+    if (event->event_id == HTTP_EVENT_ON_DATA && session->stream_watchdog_) {
+        // IDF invokes this synchronously on the OTA task, even mid-read.
+        const int64_t now = esp_timer_get_time();
+        const auto action = ota_read_progress(now, session->started_us_,
+                                              session->last_feed_us_, event->data_len);
+        if (action == OtaReadAction::Feed) {
+            session->stream_watchdog_->reset();
+            session->last_feed_us_ = now;
+        } else if (action == OtaReadAction::Expired) {
+            // Returning an event error does not stop IDF's parser. Interrupt only
+            // the current socket; close/cleanup stays with the owning task.
+            const int fd = esp_http_client_get_socket(session->client_);
+            if (fd >= 0) (void)shutdown(fd, SHUT_RDWR);
+            session->stream_watchdog_ = nullptr;
+        }
+    }
+    if (event->event_id != HTTP_EVENT_ON_HEADER || !event->header_key || !event->header_value)
+        return ESP_OK;
     if (strcasecmp(event->header_key, "Location") == 0 &&
         session->redirect_url_) {
         session->redirect_location_seen_ = true;
@@ -165,6 +192,7 @@ bool OtaDownloadHttpSession::open(const char *url)
 
 void OtaDownloadHttpSession::close()
 {
+    stream_watchdog_ = nullptr;
     if (client_) {
         if (opened_) {
             esp_http_client_close(client_);

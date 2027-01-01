@@ -56,9 +56,6 @@
 #include <stdlib.h>
 #include <time.h>
 
-#define MAIN_NVS_INIT_REQUIRES_ERASE_LOG_FORMAT "nvs init requires erase: %s"
-#define MAIN_NVS_ERASE_FAILED_LOG_FORMAT "nvs erase failed: %s"
-#define MAIN_NVS_REINIT_FAILED_LOG_FORMAT "nvs re-init failed: %s"
 #define MAIN_NVS_INIT_FAILED_LOG_FORMAT "nvs init failed: %s"
 #define MAIN_EVENT_GROUP_CREATE_FAILED_LOG_FORMAT "app event group create failed"
 #define MAIN_NETIF_INIT_FAILED_LOG_FORMAT "netif init failed: %s"
@@ -186,24 +183,20 @@ static_assert(app_initializer_specs_valid(kFeatureRuntimeInitializers),
 
 static bool init_nvs_storage()
 {
-    esp_err_t ret = nvs_flash_init();
-    if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-        ESP_LOGW(TAG, MAIN_NVS_INIT_REQUIRES_ERASE_LOG_FORMAT, esp_err_to_name(ret));
-        ret = nvs_flash_erase();
-        if (ret != ESP_OK) {
-            ESP_LOGE(TAG, MAIN_NVS_ERASE_FAILED_LOG_FORMAT, esp_err_to_name(ret));
-            return false;
-        }
-        ret = nvs_flash_init();
-        if (ret != ESP_OK) {
-            ESP_LOGE(TAG, MAIN_NVS_REINIT_FAILED_LOG_FORMAT, esp_err_to_name(ret));
-            return false;
-        }
-    } else if (ret != ESP_OK) {
-        ESP_LOGE(TAG, MAIN_NVS_INIT_FAILED_LOG_FORMAT, esp_err_to_name(ret));
-        return false;
+    const esp_err_t ret = nvs_flash_init();
+    if (ret == ESP_OK) return true;
+    // A previous image may still understand this partition. Never erase on boot.
+    ESP_LOGE(TAG, MAIN_NVS_INIT_FAILED_LOG_FORMAT, esp_err_to_name(ret));
+    DisplayPort &display = app_display();
+    display.RLCD_Init();
+    if (display.IsReady() && Lvgl_PortInit(kDisplayWidth, kDisplayHeight, flush_callback)) {
+        show_storage_recovery_screen(ret == ESP_ERR_NVS_NEW_VERSION_FOUND
+                                         ? "NVS: incompatible format"
+                                         : ret == ESP_ERR_NVS_NO_FREE_PAGES
+                                               ? "NVS: no free pages"
+                                               : "NVS: initialization failed");
     }
-    return true;
+    return false;
 }
 
 static bool init_system_event_services()
